@@ -5,6 +5,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRevealTimer } from "@/hooks/useRevealTimer";
 import { requestPasswordReset, submitPasswordResetRequest } from "@/services/accountApi";
+import { TURNSTILE_SITE_KEY, TurnstileWidget } from "@/components/TurnstileWidget";
 
 type ForgotView = "options" | "email" | "request";
 
@@ -23,6 +24,8 @@ export default function Auth() {
   const [errors, setErrors] = useState<{ email?: string; username?: string; password?: string }>({});
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const navigate = useNavigate();
   const { login, register, guestLogin } = useAuth();
 
@@ -48,13 +51,18 @@ export default function Auth() {
     event.preventDefault();
     setFormError("");
     if (!validate()) return;
+    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+      setFormError("Please complete the Turnstile security verification first.");
+      return;
+    }
     setSubmitting(true);
     try {
-      if (isLogin) await login(email, password);
-      else await register(email, password, username);
+      if (isLogin) await login(email, password, turnstileToken || undefined);
+      else await register(email, password, username, turnstileToken || undefined);
       navigate("/home");
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Authentication failed");
+      setTurnstileResetKey((k) => k + 1);
     } finally {
       setSubmitting(false);
     }
@@ -79,13 +87,18 @@ export default function Auth() {
       setErrors((current) => ({ ...current, email: "Enter your email first" }));
       return;
     }
+    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+      setFormError("Please complete the Turnstile security verification first.");
+      return;
+    }
     setSubmitting(true);
     try {
-      await requestPasswordReset(email.trim().toLowerCase());
+      await requestPasswordReset(email.trim().toLowerCase(), turnstileToken || undefined);
       setFormError("Password reset instructions were requested. Check your email if the account exists.");
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Password reset request failed");
     } finally {
+      setTurnstileResetKey((k) => k + 1);
       setSubmitting(false);
     }
   };
@@ -93,26 +106,30 @@ export default function Auth() {
   const handlePasswordResetRequest = async () => {
     setFormError("");
     if (!email || !/\S+@\S+\.\S+/.test(email)) {
-      setFormError("Email akun wajib diisi.");
+      setFormError("Account email is required.");
       return;
     }
     if (!username || username.trim().length < 3) {
-      setFormError("Username akun wajib diisi.");
+      setFormError("Account username is required.");
       return;
     }
     if (requestNewPassword.length < 12) {
-      setFormError("Password baru minimal 12 karakter.");
+      setFormError("New password must be at least 12 characters.");
       return;
     }
     if (requestConfirmPassword !== requestNewPassword) {
-      setFormError("Konfirmasi password baru tidak cocok.");
+      setFormError("New password confirmation does not match.");
       return;
     }
     if (identityProof.trim().length < 12) {
-      setFormError("Bukti identitas personel wajib diisi lebih lengkap.");
+      setFormError("Please provide more complete personnel identity proof.");
       return;
     }
 
+    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+      setFormError("Please complete the Turnstile security verification first.");
+      return;
+    }
     setSubmitting(true);
     try {
       await submitPasswordResetRequest({
@@ -121,12 +138,14 @@ export default function Auth() {
         newPassword: requestNewPassword,
         confirmPassword: requestConfirmPassword,
         identityProof: identityProof.trim(),
+        ...(turnstileToken ? { turnstileToken } : {}),
       });
-      setFormError("Request password reset berhasil dikirim. Tunggu review admin atau author lalu gunakan halaman credential confirmation.");
+      setFormError("Password reset request submitted. Wait for admin or author review, then use the credential confirmation page.");
       resetForgotState();
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Password reset request failed");
     } finally {
+      setTurnstileResetKey((k) => k + 1);
       setSubmitting(false);
     }
   };
@@ -317,12 +336,12 @@ export default function Auth() {
                     </div>
                   </div>
                   <div>
-                    <label className="font-heading text-xs tracking-wider text-muted-foreground uppercase">Bukti identitas personel</label>
+                    <label className="font-heading text-xs tracking-wider text-muted-foreground uppercase">Personnel Identity Proof</label>
                     <textarea
                       value={identityProof}
                       onChange={(event) => setIdentityProof(event.target.value)}
                       className="w-full mt-1 min-h-[120px] px-3 py-2 bg-card border border-border rounded-sm text-sm font-body text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                      placeholder="Contoh: Track GOV, clearance L4, leader tim X, tugas terakhir Y, dan identitas internal lain yang relevan."
+                      placeholder="Example: GOV track, clearance L4, team lead X, recent assignment Y, and other relevant internal details."
                     />
                   </div>
                   <div className="flex gap-2">
@@ -346,6 +365,8 @@ export default function Auth() {
               ) : null}
             </div>
           ) : null}
+
+          <TurnstileWidget onToken={setTurnstileToken} resetKey={turnstileResetKey} />
 
           {formError ? <p className="text-xs text-destructive font-body">{formError}</p> : null}
 

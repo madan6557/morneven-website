@@ -29,9 +29,9 @@ interface AuthState {
   passwordSnapshot?: string;
   setPersonnelLevel: (level: PersonnelLevel) => void;
   setTrack: (track: PersonnelTrack) => void;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, turnstileToken?: string) => Promise<void>;
   verifyPassword: (password: string) => boolean;
-  register: (email: string, password: string, username: string) => Promise<void>;
+  register: (email: string, password: string, username: string, turnstileToken?: string) => Promise<void>;
   guestLogin: () => Promise<void>;
   logout: () => void;
 }
@@ -280,17 +280,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setPasswordSnapshot(password);
   };
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string, turnstileToken?: string) => {
     if (isDesktopApp) throw new Error("Backend login is available from the sync action.");
     const data = await apiRequest<AuthResponse>("/auth/login", {
       method: "POST",
-      body: { email: email.trim().toLowerCase(), password },
+      body: { email: email.trim().toLowerCase(), password, ...(turnstileToken ? { turnstileToken } : {}) },
       auth: false,
     });
     applyAuthResponse(data, password);
   };
 
-  const register = async (email: string, password: string, name: string) => {
+  const register = async (email: string, password: string, name: string, turnstileToken?: string) => {
     if (isDesktopApp) throw new Error("Backend registration is unavailable in local-only mode.");
     const data = await apiRequest<AuthResponse>("/auth/register", {
       method: "POST",
@@ -298,13 +298,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email: email.trim().toLowerCase(),
         password,
         username: name.trim() || email.split("@")[0],
+        ...(turnstileToken ? { turnstileToken } : {}),
       },
       auth: false,
     });
     if (data.token) {
       applyAuthResponse(data, password);
     } else {
-      await login(email, password);
+      await login(email, password, turnstileToken);
     }
   };
 
