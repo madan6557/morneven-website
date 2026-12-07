@@ -67,7 +67,7 @@ export class ApiError extends Error {
   }
 }
 
-const DEFAULT_PRODUCTION_BASE_URL = "https://morneven-backend-production-2d6f.up.railway.app/api";
+const DEFAULT_PRODUCTION_BASE_URL = "https://backend.morneven.com/api";
 const DEFAULT_LOCAL_BASE_URL = "http://localhost:3000/api";
 const DEFAULT_REQUEST_TIMEOUT_MS = 10000;
 const DEFAULT_UPLOAD_TIMEOUT_MS = 300000;
@@ -104,10 +104,6 @@ export function getApiBaseUrl(): string {
   const baseUrl = (configured || inferDefaultBaseUrl()).replace(/\/+$/, "");
   if (/\/(api|v1)$/i.test(baseUrl)) return baseUrl;
   return `${baseUrl}/api`;
-}
-
-export function isDemoFallbackEnabled(): boolean {
-  return import.meta.env.MODE === "test" || import.meta.env.VITE_DEMO_FALLBACK === "true";
 }
 
 export function getAccessToken(): string | null {
@@ -394,24 +390,6 @@ export async function apiUploadForm<T>(
     xhr.onabort = () => reject(new Error("Upload was aborted."));
     xhr.send(form);
   });
-}
-
-export async function withDemoFallback<T>(request: () => Promise<T>, fallback: () => Promise<T> | T): Promise<T> {
-  try {
-    return await request();
-  } catch (error) {
-    if (!isDemoFallbackEnabled()) throw error;
-
-    if (error instanceof ApiError) {
-      return fallback();
-    }
-
-    if (!(error instanceof ApiError)) {
-      return fallback();
-    }
-
-    throw error;
-  }
 }
 
 export function unwrapPageItems<T>(data: T[] | BackendPage<T>): T[] {

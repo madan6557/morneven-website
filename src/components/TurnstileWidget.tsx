@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { TURNSTILE_SITE_KEY } from "@/lib/turnstile";
 
 declare global {
   interface Window {
@@ -19,8 +20,6 @@ declare global {
     };
   }
 }
-
-export const TURNSTILE_SITE_KEY = String(import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "").trim();
 
 const TURNSTILE_SCRIPT_ID = "cf-turnstile-script";
 

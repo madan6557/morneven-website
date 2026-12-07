@@ -41,10 +41,6 @@ export interface ExtractionDownloadTicket {
   expiresAt: string;
 }
 
-export function listExtractionHistory(): ExtractionJob[] {
-  return [];
-}
-
 export async function listExtractionHistoryRemote(): Promise<ExtractionJob[]> {
   return unwrapPageItems(
     await apiRequest<ExtractionJob[] | BackendPage<ExtractionJob>>("/settings/extractions"),
@@ -56,10 +52,6 @@ export async function clearExtractionHistory(ids?: string[]): Promise<void> {
     method: "DELETE",
     body: { ids },
   });
-}
-
-export function startExtraction(_mode: ExtractionMode, _autoDownload: boolean): ExtractionJob {
-  throw new Error("Local extraction fallback has been removed. Use the backend extraction job endpoint.");
 }
 
 export async function startExtractionRemote(
@@ -123,10 +115,6 @@ export async function downloadExtractionJob(job: ExtractionJob, secretKey: strin
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-}
-
-export function canUseLocalExtractionFallback(): boolean {
-  return false;
 }
 
 export function getExtractionSchedule() {

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import * as Lucide from "lucide-react";
-import { Image, Plus, Search, Upload, X, Zap } from "lucide-react";
+const { Image, Plus, Search, Upload, X, Zap } = Lucide;
 import { SKILL_FEATURE_CATEGORIES, type Feature, type Skill, type SkillFeatureCategory } from "@/types";
 import { SKILL_ATTRIBUTE_LIST, buildAttributeTag } from "@/lib/skillAttributes";
 import { themedHslBorder, themedHslColor, themedHslSurface } from "@/lib/themeColor";

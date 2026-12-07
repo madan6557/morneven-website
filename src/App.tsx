@@ -1,5 +1,6 @@
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, HashRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -7,19 +8,12 @@ import { ValidationDialogProvider } from "@/components/ui/validation-dialog";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 import { AuthorRoute } from "@/components/AuthorRoute";
-import { Analytics } from '@vercel/analytics/react';
-import { SpeedInsights } from '@vercel/speed-insights/react';
-import { lazy, Suspense } from "react";
-import type { ReactNode } from "react";
+import { DesktopWorkspaceGate } from "@/components/DesktopWorkspaceGate";
 import { applyTheme, resolveInitialTheme } from "@/lib/theme";
 import { isDesktopApp, isDesktopPathAllowed } from "@/services/desktop/runtime";
-import { DesktopWorkspaceGate } from "@/components/DesktopWorkspaceGate";
-import { Navigate, useLocation } from "react-router-dom";
 
 const queryClient = new QueryClient();
 const AppRouter = isDesktopApp ? HashRouter : BrowserRouter;
-
-import { useEffect } from "react";
 
 const Landing = lazy(() => import("./pages/Landing"));
 const Auth = lazy(() => import("./pages/Auth"));
@@ -74,8 +68,6 @@ function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {!isDesktopApp ? <SpeedInsights /> : null}
-      {!isDesktopApp ? <Analytics /> : null}
       <DesktopWorkspaceGate>
         <AuthProvider>
           <TooltipProvider>

@@ -1382,9 +1382,9 @@ export default function BotManagerPage() {
           }
           : current);
         setDetail((current) => current?.id === activated.id ? { ...current, ...activated } : current);
-        toast({ title: "Jangan lupa Sync Runtime", description: `Personality ${activated.name} aktif, klik Sync Runtime agar Zeroclaw pakai akun ${activated.runtimeProvider || "default"} yang terikat.` });
+        toast({ title: "Sync Runtime required", description: `Personality ${activated.name} is active. Run Sync Runtime so ZeroClaw uses the bound ${activated.runtimeProvider || "default"} account.` });
       },
-      "Active personality updated — Sync Runtime untuk apply",
+      "Active personality updated — run Sync Runtime to apply",
     );
 
   const deactivateIdentity = (identity: BotIdentity) =>
@@ -1442,9 +1442,9 @@ export default function BotManagerPage() {
           }
           : current);
         setDetail((current) => current?.id === updated.id ? { ...current, ...updated } : current);
-        toast({ title: "Jangan lupa Sync Runtime", description: `Main personality ${updated.name} aktif, klik Sync Runtime agar Zeroclaw pakai akun yang terikat.` });
+        toast({ title: "Sync Runtime required", description: `Main personality ${updated.name} is active. Run Sync Runtime so ZeroClaw uses its bound provider account.` });
       },
-      "Main personality updated — Sync Runtime untuk apply",
+      "Main personality updated — run Sync Runtime to apply",
     );
 
   const removeIdentity = (identity: BotIdentity) =>
@@ -3600,20 +3600,13 @@ function ChannelFields({
   const [manualTopic, setManualTopic] = useState({ chatId: "", title: "", messageThreadId: "", topicTitle: "" });
   const topicLock = normalizeTelegramTopicLockClient(config.topicLock);
   const topicRegistry = normalizeTelegramTopicRegistryClient(config.topicRegistry);
-  const applyTopicResponse = (response: TelegramTopicsResponse) => {
-    onUpdate({ topicLock: response.topicLock, topicRegistry: response.topicRegistry });
-  };
-  const loadTopics = async () => {
-    if (channel !== "telegram") return;
-    setTopicBusy("load");
-    try {
-      applyTopicResponse(await getTelegramTopics(identityId));
-    } catch (err) {
-      toast({ title: "Topic Lock unavailable", description: err instanceof Error ? err.message : "Unable to load Telegram topics." });
-    } finally {
-      setTopicBusy(null);
-    }
-  };
+  const onUpdateRef = useRef(onUpdate);
+  onUpdateRef.current = onUpdate;
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+  const applyTopicResponse = useCallback((response: TelegramTopicsResponse) => {
+    onUpdateRef.current({ topicLock: response.topicLock, topicRegistry: response.topicRegistry });
+  }, []);
   const saveTopicLock = async (nextLock: TelegramTopicLock) => {
     setTopicBusy("save");
     try {
@@ -3666,8 +3659,28 @@ function ChannelFields({
     }
   };
   useEffect(() => {
-    if (channel === "telegram") void loadTopics();
-  }, [channel, identityId]);
+    if (channel !== "telegram") return;
+    let cancelled = false;
+    setTopicBusy("load");
+    void getTelegramTopics(identityId)
+      .then((response) => {
+        if (!cancelled) applyTopicResponse(response);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          toastRef.current({
+            title: "Topic Lock unavailable",
+            description: err instanceof Error ? err.message : "Unable to load Telegram topics.",
+          });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setTopicBusy(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [applyTopicResponse, channel, identityId]);
 
   if (channel === "telegram") {
     return (
@@ -4158,10 +4171,10 @@ function SettingsEditor({
           </label>
         </div>
         {identityDraft.runtimeProvider && providerAccounts.filter((a) => a.provider === identityDraft.runtimeProvider).length > 1 && !identityDraft.runtimeProviderAccountId && (
-          <p className="mt-2 text-xs text-amber-600">Multiple accounts for {identityDraft.runtimeProvider}. Pilih akun spesifik agar personality tidak ikut default global saat switch.</p>
+          <p className="mt-2 text-xs text-amber-600">Multiple accounts exist for {identityDraft.runtimeProvider}. Select a specific account so this personality does not fall back to the global default when switching.</p>
         )}
         {identityDraft.runtimeProvider && providerAccounts.filter((a) => a.provider === identityDraft.runtimeProvider).length === 0 && (
-          <p className="mt-2 text-xs text-destructive">No accounts for {identityDraft.runtimeProvider}. Buat akun di tab Providers dulu.</p>
+          <p className="mt-2 text-xs text-destructive">No accounts exist for {identityDraft.runtimeProvider}. Create an account in the Providers tab first.</p>
         )}
       </div>
 
@@ -4692,7 +4705,7 @@ function SecretField({
   name?: string;
 }) {
   const generatedId = useId();
-  const secret = readSecretRef(value);
+  const secret = useMemo(() => readSecretRef(value), [value]);
   const [lastConfiguredSecret, setLastConfiguredSecret] = useState<BotSecretRef | null>(secret?.configured ? secret : null);
   const [focused, setFocused] = useState(false);
   const { revealed, remaining, reveal, hide, toggle } = useRevealTimer();
@@ -4725,7 +4738,7 @@ function SecretField({
       setFocused(false);
       hide();
     }
-  }, [name, secret?.configured, secret?.preview, hide]);
+  }, [name, secret, hide]);
 
   const updateValue = (next: string) => {
     flushSync(() => {

@@ -2,7 +2,6 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { componentTagger } from "lovable-tagger";
 
 function readPackageVersion() {
   try {
@@ -25,8 +24,6 @@ function runtimeMetadataPlugin(mode: string) {
       const version = readPackageVersion();
       const commitSha =
         process.env.BUILD_COMMIT_SHA ??
-        process.env.VERCEL_GIT_COMMIT_SHA ??
-        process.env.RAILWAY_GIT_COMMIT_SHA ??
         process.env.GITHUB_SHA ??
         null;
       const generatedAt = new Date().toISOString();
@@ -63,7 +60,7 @@ export default defineConfig(({ mode }) => ({
       overlay: false,
     },
   },
-  plugins: [react(), mode === "development" && componentTagger(), runtimeMetadataPlugin(mode)].filter(Boolean),
+  plugins: [react(), runtimeMetadataPlugin(mode)],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
@@ -74,7 +71,6 @@ export default defineConfig(({ mode }) => ({
     chunkSizeWarningLimit: 650,
     rolldownOptions: {
       output: {
-        // Single-bundle output avoids environments that aggressively cap file requests.
         codeSplitting: true,
       },
     },

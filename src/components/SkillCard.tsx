@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import * as Lucide from "lucide-react";
-import { Filter, Tag, X, Zap } from "lucide-react";
+const { Filter, Tag, X, Zap } = Lucide;
 import { SKILL_FEATURE_CATEGORIES, type Feature, type Skill, type SkillFeatureCategory, type SkillRestriction } from "@/types";
 import { AttributeBadge, RichDescription } from "./AttributeBadge";
 import {

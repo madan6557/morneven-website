@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { listPersonnel, lookupPersonnelByUsernames } from "@/services/personnelApi";
 import {
@@ -85,14 +85,33 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "@/hooks/use-toast";
-import { PERSONNEL_TRACKS } from "@/lib/pl";
-import type { PersonnelTrack } from "@/lib/pl";
+import { PERSONNEL_TRACKS, type PersonnelTrack } from "@/lib/pl";
 import { personnelLevelBadgeStyle, personnelLevelPanelStyle } from "@/lib/personnelTone";
 import { cn } from "@/lib/utils";
 import { ConversationSidebar } from "@/components/ConversationSidebar";
 import { ConversationDetailsDrawer } from "@/components/ConversationDetailsDrawer";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const SCROLL_POS_KEY = "chat:scrollPositions";
+const NEAR_BOTTOM_THRESHOLD = 120;
+
+function readScrollPositions(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(SCROLL_POS_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function writeScrollPosition(convId: string, top: number) {
+  try {
+    const map = readScrollPositions();
+    map[convId] = top;
+    localStorage.setItem(SCROLL_POS_KEY, JSON.stringify(map));
+  } catch {
+    /* ignore */
+  }
+}
 function uploadKeyForFile(file: File, index: number) {
   return `${file.name}:${file.size}:${file.lastModified}:${index}`;
 }
@@ -229,51 +248,40 @@ export default function ChatPage() {
   const nearBottomRef = useRef(true);
   const lastMessagesLenRef = useRef(0);
   const lastActiveRef = useRef<string | null>(null);
-  const SCROLL_POS_KEY = "chat:scrollPositions";
-  const NEAR_BOTTOM_THRESHOLD = 120;
 
-  const readScrollPositions = (): Record<string, number> => {
-    try {
-      return JSON.parse(localStorage.getItem(SCROLL_POS_KEY) || "{}");
-    } catch {
-      return {};
-    }
-  };
-  const writeScrollPosition = (convId: string, top: number) => {
-    try {
-      const map = readScrollPositions();
-      map[convId] = top;
-      localStorage.setItem(SCROLL_POS_KEY, JSON.stringify(map));
-    } catch {
-      /* ignore */
-    }
-  };
+  const getConversationViewport = useCallback(
+    () => conversationScrollRootRef.current?.querySelector<HTMLElement>("[data-radix-scroll-area-viewport]") ?? null,
+    [],
+  );
 
-  const getConversationViewport = () =>
-    conversationScrollRootRef.current?.querySelector<HTMLElement>("[data-radix-scroll-area-viewport]") ?? null;
+  const scrollConversationToBottom = useCallback(
+    (behavior: ScrollBehavior = "smooth") => {
+      const viewport = getConversationViewport();
+      if (!viewport) return;
+      viewport.scrollTo({ top: viewport.scrollHeight, behavior });
+    },
+    [getConversationViewport],
+  );
 
-  const scrollConversationToBottom = (behavior: ScrollBehavior = "smooth") => {
-    const viewport = getConversationViewport();
-    if (!viewport) return;
-    viewport.scrollTo({ top: viewport.scrollHeight, behavior });
-  };
-
-  const scrollMessageIntoView = (id: string, block: "center" | "start" = "center") => {
-    const viewport = getConversationViewport();
-    const el = messageRefs.current[id];
-    if (!viewport || !el) return false;
-    const viewportRect = viewport.getBoundingClientRect();
-    const elRect = el.getBoundingClientRect();
-    const offsetWithinViewport = elRect.top - viewportRect.top;
-    const centeredTop =
-      viewport.scrollTop + offsetWithinViewport - viewport.clientHeight / 2 + el.clientHeight / 2;
-    const startTop = viewport.scrollTop + offsetWithinViewport;
-    viewport.scrollTo({
-      top: block === "center" ? centeredTop : startTop,
-      behavior: "smooth",
-    });
-    return true;
-  };
+  const scrollMessageIntoView = useCallback(
+    (id: string, block: "center" | "start" = "center") => {
+      const viewport = getConversationViewport();
+      const el = messageRefs.current[id];
+      if (!viewport || !el) return false;
+      const viewportRect = viewport.getBoundingClientRect();
+      const elRect = el.getBoundingClientRect();
+      const offsetWithinViewport = elRect.top - viewportRect.top;
+      const centeredTop =
+        viewport.scrollTop + offsetWithinViewport - viewport.clientHeight / 2 + el.clientHeight / 2;
+      const startTop = viewport.scrollTop + offsetWithinViewport;
+      viewport.scrollTo({
+        top: block === "center" ? centeredTop : startTop,
+        behavior: "smooth",
+      });
+      return true;
+    },
+    [getConversationViewport],
+  );
 
   const conversationAttachments = useMemo<ConversationAttachmentItem[]>(
     () =>
@@ -458,7 +466,7 @@ export default function ChatPage() {
       scrollConversationToBottom("smooth");
       markConversationRead(active, messages);
     }
-  }, [active, messages, readMap, username]);
+  }, [active, messages, readMap, username, scrollConversationToBottom, scrollMessageIntoView]);
 
   // Track scroll position to show "jump to latest" button + persist position.
   useEffect(() => {
@@ -474,7 +482,7 @@ export default function ChatPage() {
     onScroll();
     viewport.addEventListener("scroll", onScroll, { passive: true });
     return () => viewport.removeEventListener("scroll", onScroll);
-  }, [active, messages.length]);
+  }, [active, messages.length, getConversationViewport]);
 
   const activeConv = useMemo(() => convs.find((c) => c.id === active) ?? null, [convs, active]);
   const personnelByUsername = useMemo(

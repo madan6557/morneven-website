@@ -5,7 +5,8 @@ import { Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRevealTimer } from "@/hooks/useRevealTimer";
 import { requestPasswordReset, submitPasswordResetRequest } from "@/services/accountApi";
-import { TURNSTILE_SITE_KEY, TurnstileWidget } from "@/components/TurnstileWidget";
+import { TURNSTILE_SITE_KEY } from "@/lib/turnstile";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
 
 type ForgotView = "options" | "email" | "request";
 
@@ -151,7 +152,7 @@ export default function Auth() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4 relative overflow-hidden">
+    <main className="min-h-screen flex items-center justify-center bg-background p-4 relative overflow-hidden">
       <motion.div
         layout
         initial={{ opacity: 0, scale: 0.95 }}
@@ -163,46 +164,67 @@ export default function Auth() {
 
         <div className="text-center space-y-1">
           <p className="font-display text-[10px] tracking-[0.3em] text-muted-foreground uppercase mb-2">Morneven Institute</p>
-          <h2 className="font-display text-xl tracking-[0.15em] text-primary">
+          <h1 className="font-display text-xl tracking-[0.15em] text-primary">
             {isLogin ? "LOGIN" : "REGISTER"}
-          </h2>
+          </h1>
           <div className="mecha-line w-24 mx-auto" />
         </div>
 
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div>
-            <label className="font-heading text-xs tracking-wider text-muted-foreground uppercase">Email</label>
+            <label htmlFor="auth-email" className="font-heading text-xs tracking-wider text-muted-foreground uppercase">Email</label>
             <input
+              id="auth-email"
+              name="email"
               type="email"
+              autoComplete="username"
+              spellCheck={false}
+              autoCapitalize="none"
+              autoCorrect="off"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
+              aria-invalid={errors.email ? true : undefined}
+              aria-describedby={errors.email ? "auth-email-error" : undefined}
               className="w-full mt-1 px-3 py-2 bg-card border border-border rounded-sm text-sm font-body text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
               placeholder="your@email.com"
             />
-            {errors.email ? <p className="text-xs text-destructive mt-1 font-body">{errors.email}</p> : null}
+            {errors.email ? <p id="auth-email-error" className="text-xs text-destructive mt-1 font-body">{errors.email}</p> : null}
           </div>
 
           {!isLogin ? (
             <div>
-              <label className="font-heading text-xs tracking-wider text-muted-foreground uppercase">Username</label>
+              <label htmlFor="auth-username" className="font-heading text-xs tracking-wider text-muted-foreground uppercase">Username</label>
               <input
+                id="auth-username"
+                name="username"
                 type="text"
+                autoComplete="nickname"
+                spellCheck={false}
+                autoCapitalize="none"
+                autoCorrect="off"
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
+                aria-invalid={errors.username ? true : undefined}
+                aria-describedby={errors.username ? "auth-username-error" : undefined}
                 className="w-full mt-1 px-3 py-2 bg-card border border-border rounded-sm text-sm font-body text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                 placeholder="Choose a username"
               />
-              {errors.username ? <p className="text-xs text-destructive mt-1 font-body">{errors.username}</p> : null}
+              {errors.username ? <p id="auth-username-error" className="text-xs text-destructive mt-1 font-body">{errors.username}</p> : null}
             </div>
           ) : null}
 
           <div>
-            <label className="font-heading text-xs tracking-wider text-muted-foreground uppercase">Password</label>
+            <label htmlFor="auth-password" className="font-heading text-xs tracking-wider text-muted-foreground uppercase">Password</label>
             <div className="relative mt-1">
               <input
+                id="auth-password"
+                name="password"
                 type={showPassword ? "text" : "password"}
+                autoComplete={isLogin ? "current-password" : "new-password"}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
+                aria-invalid={errors.password ? true : undefined}
+                aria-describedby={errors.password ? "auth-password-error" : undefined}
                 className="w-full px-3 py-2 pr-10 bg-card border border-border rounded-sm text-sm font-body text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                 placeholder={isLogin ? "Password" : "Min 12 characters"}
               />
@@ -211,16 +233,18 @@ export default function Auth() {
                 onClick={togglePassword}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
                 aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
-            {errors.password ? <p className="text-xs text-destructive mt-1 font-body">{errors.password}</p> : null}
+            {errors.password ? <p id="auth-password-error" className="text-xs text-destructive mt-1 font-body">{errors.password}</p> : null}
             {isLogin ? (
               <button
                 type="button"
                 onClick={() => setForgotView((current) => (current ? null : "options"))}
                 disabled={submitting}
+                aria-expanded={Boolean(forgotView)}
                 className="mt-2 text-xs text-primary hover:underline"
               >
                 Forgot password?
@@ -252,7 +276,7 @@ export default function Auth() {
                     onClick={() => navigate("/auth/password-reset/confirm")}
                     className="w-full rounded-sm border border-border px-3 py-2 text-left text-sm text-foreground hover:border-primary/60 hover:bg-muted/40"
                   >
-                    Already send a request
+                    Already sent a request
                   </button>
                 </div>
               ) : null}
@@ -260,7 +284,7 @@ export default function Auth() {
               {forgotView === "email" ? (
                 <div className="space-y-3">
                   <p className="text-sm text-muted-foreground">
-                    Gunakan email akun yang sama. Jika akun ditemukan, sistem akan memproses permintaan reset via email.
+                    Use your account email. If an account is found, password reset instructions will be sent via email.
                   </p>
                   <div className="flex gap-2">
                     <button
@@ -285,12 +309,18 @@ export default function Auth() {
               {forgotView === "request" ? (
                 <div className="space-y-3">
                   <p className="text-sm text-muted-foreground">
-                    Isi identitas personel dengan informasi yang hanya diketahui pemilik akun, misalnya track, clearance, jabatan, tim aktif, dan konteks tugas terakhir.
+                    Provide personnel details known only to the account owner, such as track, clearance, role, active team, and recent assignment context.
                   </p>
                   <div>
-                    <label className="font-heading text-xs tracking-wider text-muted-foreground uppercase">Username akun</label>
+                    <label htmlFor="reset-username" className="font-heading text-xs tracking-wider text-muted-foreground uppercase">Account Username</label>
                     <input
+                      id="reset-username"
+                      name="resetUsername"
                       type="text"
+                      autoComplete="nickname"
+                      spellCheck={false}
+                      autoCapitalize="none"
+                      autoCorrect="off"
                       value={username}
                       onChange={(event) => setUsername(event.target.value)}
                       className="w-full mt-1 px-3 py-2 bg-card border border-border rounded-sm text-sm font-body text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
@@ -298,10 +328,13 @@ export default function Auth() {
                     />
                   </div>
                   <div>
-                    <label className="font-heading text-xs tracking-wider text-muted-foreground uppercase">Password baru</label>
+                    <label htmlFor="reset-new-password" className="font-heading text-xs tracking-wider text-muted-foreground uppercase">New Password</label>
                     <div className="relative mt-1">
                       <input
+                        id="reset-new-password"
+                        name="resetNewPassword"
                         type={showRequestPassword ? "text" : "password"}
+                        autoComplete="new-password"
                         value={requestNewPassword}
                         onChange={(event) => setRequestNewPassword(event.target.value)}
                         className="w-full px-3 py-2 pr-10 bg-card border border-border rounded-sm text-sm font-body text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
@@ -311,16 +344,21 @@ export default function Auth() {
                         type="button"
                         onClick={toggleRequestPassword}
                         className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
+                        aria-label={showRequestPassword ? "Hide new password" : "Show new password"}
+                        aria-pressed={showRequestPassword}
                       >
                         {showRequestPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
                     </div>
                   </div>
                   <div>
-                    <label className="font-heading text-xs tracking-wider text-muted-foreground uppercase">Konfirmasi password baru</label>
+                    <label htmlFor="reset-confirm-password" className="font-heading text-xs tracking-wider text-muted-foreground uppercase">Confirm New Password</label>
                     <div className="relative mt-1">
                       <input
+                        id="reset-confirm-password"
+                        name="resetConfirmPassword"
                         type={showRequestConfirmPassword ? "text" : "password"}
+                        autoComplete="new-password"
                         value={requestConfirmPassword}
                         onChange={(event) => setRequestConfirmPassword(event.target.value)}
                         className="w-full px-3 py-2 pr-10 bg-card border border-border rounded-sm text-sm font-body text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
@@ -330,14 +368,18 @@ export default function Auth() {
                         type="button"
                         onClick={toggleRequestConfirmPassword}
                         className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
+                        aria-label={showRequestConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                        aria-pressed={showRequestConfirmPassword}
                       >
                         {showRequestConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
                     </div>
                   </div>
                   <div>
-                    <label className="font-heading text-xs tracking-wider text-muted-foreground uppercase">Personnel Identity Proof</label>
+                    <label htmlFor="reset-identity-proof" className="font-heading text-xs tracking-wider text-muted-foreground uppercase">Personnel Identity Proof</label>
                     <textarea
+                      id="reset-identity-proof"
+                      name="identityProof"
                       value={identityProof}
                       onChange={(event) => setIdentityProof(event.target.value)}
                       className="w-full mt-1 min-h-[120px] px-3 py-2 bg-card border border-border rounded-sm text-sm font-body text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
@@ -368,7 +410,7 @@ export default function Auth() {
 
           <TurnstileWidget onToken={setTurnstileToken} resetKey={turnstileResetKey} />
 
-          {formError ? <p className="text-xs text-destructive font-body">{formError}</p> : null}
+          {formError ? <p role="alert" className="text-xs text-destructive font-body">{formError}</p> : null}
 
           <button
             type="submit"
@@ -386,6 +428,7 @@ export default function Auth() {
         </div>
 
         <button
+          type="button"
           onClick={handleGuest}
           disabled={submitting}
           className="w-full py-2.5 border border-border rounded-sm text-xs font-display tracking-[0.15em] text-muted-foreground hover:bg-muted transition-colors uppercase"
@@ -396,6 +439,7 @@ export default function Auth() {
         <p className="text-center text-xs text-muted-foreground font-body">
           {isLogin ? "No account?" : "Already registered?"}{" "}
           <button
+            type="button"
             onClick={() => {
               setIsLogin(!isLogin);
               setErrors({});
@@ -411,11 +455,11 @@ export default function Auth() {
         {isLogin ? (
           <p className="text-center text-xs text-muted-foreground font-body">
             <Link to="/auth/password-reset/confirm" className="text-primary hover:underline">
-              Already send a request
+              Already sent a request
             </Link>
           </p>
         ) : null}
       </motion.div>
-    </div>
+    </main>
   );
 }

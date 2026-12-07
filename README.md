@@ -24,8 +24,8 @@ Backend authorization remains the security boundary.
 
 ```dotenv
 VITE_API_BASE_URL=https://<backend-host>/api
-VITE_DEMO_FALLBACK=false
 VITE_DESKTOP_APP=false
+VITE_TURNSTILE_SITE_KEY=<optional-cloudflare-turnstile-site-key>
 ```
 
 The Electron shell sets `VITE_DESKTOP_APP=true` automatically and uses the local-first
@@ -38,7 +38,7 @@ If the backend hostname changes, update the CSP `connect-src` allowlist in both
 
 - Inter, Orbitron, and Rajdhani are bundled locally.
 - Google Fonts is not required.
-- External scripts are restricted to the Vercel analytics script.
+- External scripts are restricted to Cloudflare Turnstile when configured.
 - Image and media rendering is restricted to self, data, and blob URLs.
 - Storage media is fetched through authenticated backend proxy endpoints.
 - Frames are limited to trusted YouTube and Vimeo embed hosts.

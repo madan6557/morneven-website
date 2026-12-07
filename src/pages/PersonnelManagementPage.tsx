@@ -454,7 +454,11 @@ export default function PersonnelManagementPage() {
 
   const handleDelete = async (p: PersonnelUser) => {
     if (!canDeletePersonnelRow(p)) {
-      window.alert("You do not have permission to delete this personnel record.");
+      showValidation({
+        variant: "warning",
+        title: "Permission required",
+        description: "You do not have permission to delete this personnel record.",
+      });
       return;
     }
     showValidation({
@@ -488,19 +492,35 @@ export default function PersonnelManagementPage() {
 
   const handleCreate = async () => {
     if (!canCreatePersonnel) {
-      window.alert("PL6 or higher is required to create personnel.");
+      showValidation({
+        variant: "warning",
+        title: "Permission required",
+        description: "PL6 or higher is required to create personnel.",
+      });
       return;
     }
     if (!newUser.username.trim() || !newUser.email.trim()) {
-      window.alert("Username and email are required.");
+      showValidation({
+        variant: "warning",
+        title: "Incomplete personnel details",
+        description: "Username and email are required.",
+      });
       return;
     }
     if (newUserPassword.length < 12) {
-      window.alert("Initial password must be at least 12 characters.");
+      showValidation({
+        variant: "warning",
+        title: "Password too short",
+        description: "Initial password must be at least 12 characters.",
+      });
       return;
     }
     if (newUserPassword !== newUserPasswordConfirm) {
-      window.alert("Initial password confirmation does not match.");
+      showValidation({
+        variant: "warning",
+        title: "Password mismatch",
+        description: "Initial password confirmation does not match.",
+      });
       return;
     }
     setBusyAction("create");
@@ -559,12 +579,20 @@ export default function PersonnelManagementPage() {
 
   const applyBulk = async () => {
     if (!canBulkUpdatePersonnel) {
-      window.alert("PL6 or higher is required for bulk personnel updates.");
+      showValidation({
+        variant: "warning",
+        title: "Permission required",
+        description: "PL6 or higher is required for bulk personnel updates.",
+      });
       return;
     }
     if (selected.size === 0) return;
     if (bulkLevel === "" && bulkTrack === "") {
-      window.alert("Choose a new level and/or track to apply.");
+      showValidation({
+        variant: "warning",
+        title: "No changes selected",
+        description: "Choose a new level and/or track to apply.",
+      });
       return;
     }
     const patch: Partial<Pick<PersonnelUser, "level" | "track">> = {};

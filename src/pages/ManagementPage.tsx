@@ -769,7 +769,7 @@ function SubmissionForm({
             const item = {
               type: "image" as const,
               title,
-              thumbnail: thumbnail || "/placeholder.svg",
+              thumbnail: thumbnail || "",
               caption,
               tags: [],
               date: new Date().toISOString().split("T")[0],
@@ -780,7 +780,7 @@ function SubmissionForm({
             const project = {
               title,
               status: "Planning" as const,
-              thumbnail: thumbnail || "/placeholder.svg",
+              thumbnail: thumbnail || "",
               shortDesc: caption,
               fullDesc: caption,
               patches: [],

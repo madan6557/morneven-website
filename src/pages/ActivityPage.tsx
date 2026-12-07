@@ -1,5 +1,4 @@
-import { useDeferredValue, useEffect, useRef, useState } from "react";
-import type { ReactNode, RefObject } from "react";
+import { useDeferredValue, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpDown, BarChart3, ChevronDown, Eye, MessageCircle, Search, Star, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
@@ -39,7 +38,7 @@ const categories: Array<{ key: ActivityCategory; label: string }> = [
 ];
 
 const sortOptions: Array<{ key: ActivitySort; label: string }> = [
-  { key: "views", label: "Most View" },
+  { key: "views", label: "Most Viewed" },
   { key: "likes", label: "Most Liked" },
   { key: "dislikes", label: "Most Disliked" },
   { key: "stars", label: "Most Starred" },
