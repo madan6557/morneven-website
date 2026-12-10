@@ -1,3 +1,4 @@
+import { ArchiveLayout } from "@/features/workspace/ArchiveLayout";
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { ArrowLeft, Eye, MessageCircle, Reply, ThumbsDown, ThumbsUp } from "lucide-react";
@@ -166,6 +167,7 @@ export default function GalleryDetail() {
         </div>
       </div>
 
+        <ArchiveLayout kind="gallery" id={item.id} entry={{}} />
       {/* Comments are server-side only and are intentionally omitted in desktop mode. */}
       {!isDesktopApp ? <div className="space-y-4">
         <h2 className="font-heading text-lg tracking-wider text-foreground uppercase flex items-center gap-2">

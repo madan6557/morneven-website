@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiUpload, getProjectsPage, createProject, updateProject, deleteProject, getCharactersPage, createCharacter, updateCharacter, deleteCharacter, getPlacesPage, createPlace, updatePlace, deletePlace, getTechnologyPage, createTech, updateTech, deleteTech, getGalleryPage, createGalleryItem, updateGalleryItem, deleteGalleryItem, getCreaturesPage, createCreature, updateCreature, deleteCreature, getEventsPage, createEvent, updateEvent, deleteEvent, getOthersPage, createOther, updateOther, deleteOther, getMapMarkers, saveMapMarkers, getMapImageRemote, setMapImageRemote, type PageInfo } from "@/services/api";
 import {
@@ -2300,6 +2300,16 @@ export default function AuthorDashboard() {
             </button>
           </div>
 
+          {!isDesktopApp && !isCreating && editing.id && (
+            <Link
+              to={`/author/layout/${activeEditSession.tab === "lore"
+                ? activeEditSession.loreSub === "technology" ? "tech" : activeEditSession.loreSub
+                : activeEditSession.tab === "projects" ? "project" : "gallery"}/${editing.id}`}
+              className="inline-flex min-h-10 items-center rounded-md border border-border px-3 text-sm font-medium hover:bg-muted"
+            >
+              Edit page layout
+            </Link>
+          )}
           <EditorSection
             title="Core Fields"
 

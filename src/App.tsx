@@ -21,6 +21,8 @@ const PasswordResetConfirmationPage = lazy(() => import("./pages/PasswordResetCo
 const HomePage = lazy(() => import("./pages/HomePage"));
 const ActivityPage = lazy(() => import("./pages/ActivityPage"));
 const ProjectsPage = lazy(() => import("./pages/ProjectsPage"));
+const ProjectWorkspacePage = lazy(() => import("./pages/ProjectWorkspacePage"));
+const ContentLayoutPage = lazy(() => import("./pages/ContentLayoutPage"));
 const ProjectDetail = lazy(() => import("./pages/ProjectDetail"));
 const GalleryPage = lazy(() => import("./pages/GalleryPage"));
 const GalleryDetail = lazy(() => import("./pages/GalleryDetail"));
@@ -88,6 +90,7 @@ function App() {
                   <Route path="/activity" element={<ActivityPage />} />
                   <Route path="/projects" element={<ProjectsPage />} />
                   <Route path="/projects/:id" element={<ProjectDetail />} />
+                  <Route path="/projects/:id/workspace" element={<ProjectWorkspacePage />} />
                   <Route path="/gallery" element={<GalleryPage />} />
                   <Route path="/gallery/:id" element={<GalleryDetail />} />
                   <Route path="/lore" element={<LorePage />} />
@@ -100,6 +103,7 @@ function App() {
                   <Route path="/lore/events/:id" element={<EventDetail />} />
                   <Route path="/lore/personnel" element={<PersonnelLevelPage />} />
                   <Route path="/maps" element={<MapPage />} />
+                  <Route path="/author/layout/:kind/:entityId" element={<AuthorRoute><ContentLayoutPage /></AuthorRoute>} />
                   <Route path="/author" element={<AuthorRoute><AuthorDashboard /></AuthorRoute>} />
                   <Route path="/personnel" element={<PersonnelManagementPage />} />
                   <Route path="/security" element={<SecurityPage />} />

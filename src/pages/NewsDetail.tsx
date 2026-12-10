@@ -1,3 +1,4 @@
+import { ArchiveLayout } from "@/features/workspace/ArchiveLayout";
 import { useEffect, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Calendar, ExternalLink } from "lucide-react";
@@ -81,6 +82,7 @@ export default function NewsDetail() {
 
       <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 md:p-8 space-y-6 max-w-3xl">
         <div className="mecha-line" />
+        <ArchiveLayout kind="news" id={item.id} entry={item} />
         {item.body ? (
           <div className="space-y-4">
             {item.body.split("\n\n").map((p, i) => (

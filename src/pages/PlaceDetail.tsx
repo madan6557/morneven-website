@@ -1,3 +1,4 @@
+import { ArchiveLayout } from "@/features/workspace/ArchiveLayout";
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import {
@@ -185,6 +186,7 @@ export default function PlaceDetail() {
           </div>
         )}
 
+        <ArchiveLayout kind="places" id={place.id} entry={place} />
         <Tabs defaultValue="overview" className="w-full">
           <TabsList>
             <TabsTrigger value="overview" className="text-[11px] font-heading tracking-wider uppercase">

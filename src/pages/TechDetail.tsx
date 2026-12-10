@@ -1,3 +1,4 @@
+import { ArchiveLayout } from "@/features/workspace/ArchiveLayout";
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import {
@@ -165,6 +166,7 @@ export default function TechDetail() {
 
       <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 md:p-8 space-y-8">
         <div className="mecha-line" />
+        <ArchiveLayout kind="tech" id={tech.id} entry={tech} />
         <Tabs defaultValue="overview" className="w-full">
           <TabsList>
             <TabsTrigger value="overview" className="text-[11px] font-heading tracking-wider uppercase">

@@ -1,3 +1,4 @@
+import { ArchiveLayout } from "@/features/workspace/ArchiveLayout";
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import {
@@ -226,6 +227,7 @@ export default function CreatureDetail() {
       </div>
 
       <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 md:p-8 space-y-8">
+        <ArchiveLayout kind="creatures" id={creature.id} entry={creature} />
         <div className="h-px w-full" style={{ background: `linear-gradient(to right, transparent, ${accentSoftBorder}, transparent)` }} />
 
         {/* Quick-read stat strip */}
