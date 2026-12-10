@@ -167,7 +167,7 @@ export default function CommandCenterSelectionPanel({ settings, onChange }: Comm
     <div className="space-y-4">
       <p className={labelClass}>Per-Section Limits and Selection</p>
       <p className="text-[11px] font-body text-muted-foreground italic">
-        Set how many items each section shows. Manually pick items to override the limit and order. Leave selection empty for automatic ordering.
+        Choose a limit for automatic selection, or pick the items and their order.
       </p>
       <div className="grid gap-3 lg:grid-cols-2">
         {SECTIONS.map((s) => {

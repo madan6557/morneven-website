@@ -117,15 +117,14 @@ export function ThemeToggle({ variant = "compact" }: ThemeToggleProps) {
             <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
           </button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-[min(30rem,calc(100vw-2rem))] border-border/70 bg-popover/95 p-3">
+        <PopoverContent align="end" className="w-[min(30rem,calc(100vw-2rem))] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto border-border/70 bg-popover p-3">
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="font-heading text-xs tracking-[0.12em] text-foreground uppercase">Theme presets</p>
-                <p className="text-xs text-muted-foreground">Choose a palette tuned for the Morneven UI.</p>
               </div>
             </div>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {APP_THEMES.map((option) => {
                 const OptionIcon = themeIcons[option.value];
                 const selected = option.value === theme;
@@ -140,6 +139,7 @@ export function ThemeToggle({ variant = "compact" }: ThemeToggleProps) {
                         ? "border-primary bg-primary/10 text-primary"
                         : "border-border/70 bg-background/70 text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                     )}
+                    aria-pressed={selected}
                     title={option.description}
                   >
                     <OptionIcon className="h-4 w-4 shrink-0" />

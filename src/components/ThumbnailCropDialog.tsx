@@ -39,7 +39,7 @@ export function ThumbnailCropDialog({
 }: ThumbnailCropDialogProps) {
   const [settings, setSettings] = useState(initialSettings);
   const [processing, setProcessing] = useState(false);
-  const resolvedDescription = description ?? `Thumbnail will be cropped to ${aspectLabel} and compressed before upload. Original media is not modified.`;
+  const resolvedDescription = description ?? `Upload a cropped, compressed ${aspectLabel} copy.`;
 
   useEffect(() => {
     if (open) setSettings(initialSettings);
@@ -104,33 +104,35 @@ export function ThumbnailCropDialog({
 
           <div className="space-y-4 rounded-sm border border-border bg-card/50 p-3">
             <div className="space-y-2">
-              <label className="font-heading text-[10px] uppercase tracking-wider text-muted-foreground">
+              <label htmlFor="crop-focusX" className="font-heading text-[10px] uppercase tracking-wider text-muted-foreground">
                 Focus X
               </label>
               <input
                 type="range"
                 min={0}
                 max={100}
+                id="crop-focusX"
                 value={settings.focusX}
                 onChange={(event) => update("focusX", Number(event.target.value))}
                 className="w-full"
               />
             </div>
             <div className="space-y-2">
-              <label className="font-heading text-[10px] uppercase tracking-wider text-muted-foreground">
+              <label htmlFor="crop-focusY" className="font-heading text-[10px] uppercase tracking-wider text-muted-foreground">
                 Focus Y
               </label>
               <input
                 type="range"
                 min={0}
                 max={100}
+                id="crop-focusY"
                 value={settings.focusY}
                 onChange={(event) => update("focusY", Number(event.target.value))}
                 className="w-full"
               />
             </div>
             <div className="space-y-2">
-              <label className="font-heading text-[10px] uppercase tracking-wider text-muted-foreground">
+              <label htmlFor="crop-zoom" className="font-heading text-[10px] uppercase tracking-wider text-muted-foreground">
                 Zoom {settings.zoom.toFixed(1)}x
               </label>
               <input
@@ -138,6 +140,7 @@ export function ThumbnailCropDialog({
                 min={1}
                 max={3}
                 step={0.1}
+                id="crop-zoom"
                 value={settings.zoom}
                 onChange={(event) => update("zoom", Number(event.target.value))}
                 className="w-full"
@@ -152,7 +155,7 @@ export function ThumbnailCropDialog({
           </Button>
           <Button type="button" onClick={confirm} disabled={processing}>
             {processing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Crop className="h-4 w-4" />}
-            Compress and Upload
+            Upload thumbnail
           </Button>
         </DialogFooter>
       </DialogContent>

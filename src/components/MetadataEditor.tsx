@@ -193,8 +193,7 @@ export default function MetadataEditor({ value, onChange }: MetadataEditorProps)
         </div>
         {patches.length === 0 && (
           <p className="text-[11px] font-body text-muted-foreground italic">
-            No metadata patch notes yet. Use ADD ENTRY to log canonical revisions
-            (e.g. "v1.1 — clarified faction allegiance").
+            No revisions yet.
           </p>
         )}
         {patches.map((p, i) => (

@@ -908,9 +908,6 @@ export default function ChatPage() {
         <div className="space-y-2">
           <h1 className="font-display text-2xl tracking-[0.1em] text-primary">CHAT</h1>
           <div className="mecha-line w-32" />
-          <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
-            Direct messages, manual groups, auto-synced team and division channels, plus the institute-wide channel.
-          </p>
         </div>
         <Button
           variant="outline"
@@ -925,7 +922,7 @@ export default function ChatPage() {
         </Button>
       </div>
 
-      <div className="grid h-[calc(100dvh-3.5rem)] min-h-0 gap-0 md:h-[76vh] md:min-h-[660px] md:gap-4 xl:grid-cols-[340px_minmax(0,1fr)_260px]">
+      <div className="grid h-[calc(100dvh-3.5rem)] min-h-0 gap-0 md:h-[calc(100dvh-8rem)] md:min-h-[20rem] xl:h-[calc(100dvh-11rem)] md:gap-4 xl:grid-cols-[340px_minmax(0,1fr)_260px]">
         <div className={`xl:hidden ${!activeConv || mobileViewport === "list" ? "flex" : "hidden"} min-h-0 flex-col overflow-hidden bg-card md:hud-border`}>
           <div className="border-b border-border/70 bg-background/35 px-4 py-4">
             <div className="flex items-start justify-between gap-3">
@@ -1478,7 +1475,7 @@ export default function ChatPage() {
               <div className="max-w-md space-y-3 rounded-sm border border-dashed border-border bg-background/35 px-6 py-8 text-center">
                 <p className="font-heading text-sm tracking-[0.14em] text-foreground uppercase">No conversation selected</p>
                 <p className="text-sm leading-6 text-muted-foreground">
-                  Pick an existing channel from the left, or start a new direct message or group.
+                  Choose a conversation or start a new one.
                 </p>
                 <div className="flex justify-center xl:hidden">
                   <Button
@@ -1502,14 +1499,14 @@ export default function ChatPage() {
       </div>
 
       <Dialog open={activeAttachmentItem !== null} onOpenChange={(open) => !open && closeAttachmentViewer()}>
-        <DialogContent className="max-h-[92vh] w-[min(1100px,calc(100vw-20px))] max-w-none gap-0 overflow-hidden border-border bg-background p-0 sm:rounded-sm">
+        <DialogContent className="max-h-[92dvh] w-[min(1100px,calc(100vw-20px))] max-w-none gap-0 overflow-y-auto border-border bg-background p-0 sm:rounded-sm sm:p-0">
           {activeAttachmentItem && (
-            <div className="grid max-h-[92vh] grid-rows-[auto_minmax(0,1fr)_auto]">
+            <div className="min-w-0">
               <div className="border-b border-border bg-card px-4 py-3 pr-12">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div className="min-w-0 space-y-1">
                     <DialogTitle className="font-display text-sm tracking-wider">
-                      ATTACHMENT INSPECTOR
+                      Attachment
                     </DialogTitle>
                     <DialogDescription className="space-y-1 text-xs">
                       <span className="block truncate">
@@ -1547,12 +1544,12 @@ export default function ChatPage() {
               </div>
 
               <div className="relative min-h-0 bg-muted/30 p-3 md:p-5">
-                <div className="flex h-full min-h-[320px] items-center justify-center overflow-hidden rounded-sm border border-border bg-background/90 p-3">
+                <div className="flex min-h-[min(16rem,35dvh)] items-center justify-center overflow-hidden rounded-sm border border-border bg-background/90 p-3">
                   {activeAttachmentItem.attachment.mimeType.startsWith("image/") ? (
                     <AuthenticatedImage
                       src={activeAttachmentItem.attachment.dataUrl}
                       alt={activeAttachmentItem.attachment.name}
-                      className="max-h-[72vh] w-full object-contain"
+                      className="max-h-[58dvh] w-full object-contain"
                     />
                   ) : activeAttachmentItem.attachment.mimeType.startsWith("video/") ? (
                     <AuthenticatedVideo
@@ -1560,7 +1557,7 @@ export default function ChatPage() {
                       controls
                       preload="metadata"
                       title={activeAttachmentItem.attachment.name}
-                      className="max-h-[72vh] w-full rounded-sm bg-black object-contain"
+                      className="max-h-[58dvh] w-full rounded-sm bg-black object-contain"
                     />
                   ) : (
                     <div className="flex max-w-xl flex-col items-center justify-center gap-4 rounded-sm border border-border/70 bg-card/70 px-6 py-8 text-center">
@@ -1638,11 +1635,9 @@ export default function ChatPage() {
                     )}
                     <span>{activeAttachmentItem.attachment.mimeType || "FILE"}</span>
                   </div>
-                  <p className="line-clamp-2 text-xs text-muted-foreground">
-                    {activeAttachmentItem.text
-                      ? activeAttachmentItem.text
-                      : "This attachment was sent without additional message text."}
-                  </p>
+                  {activeAttachmentItem.text && (
+                    <p className="line-clamp-2 text-xs text-muted-foreground">{activeAttachmentItem.text}</p>
+                  )}
                 </div>
               </div>
             </div>

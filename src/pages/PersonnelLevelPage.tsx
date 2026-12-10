@@ -31,10 +31,10 @@ export default function PersonnelLevelPage() {
   return (
     <div className="space-y-0">
       {/* Header */}
-      <div className="relative h-40 md:h-52 overflow-hidden flex items-end bg-muted">
+      <div className="relative min-h-40 md:min-h-52 overflow-hidden flex items-end bg-muted">
         <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-secondary/10 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/60 to-transparent z-10" />
-        <div className="relative z-20 p-6 md:p-8 w-full">
+        <div className="relative z-20 min-w-0 [overflow-wrap:anywhere] p-4 sm:p-6 md:p-8 w-full">
           <Link
             to="/lore/other"
             className="inline-flex items-center gap-1 text-xs font-heading text-muted-foreground hover:text-foreground transition-colors mb-3"
@@ -42,71 +42,29 @@ export default function PersonnelLevelPage() {
             <ArrowLeft className="h-3 w-3" /> BACK TO LORE
           </Link>
           <h1 className="font-display text-2xl md:text-3xl tracking-[0.1em] text-primary">
-            PERSONNEL LEVEL · CLEARANCE MATRIX
+            Personnel clearance
           </h1>
           <p className="text-xs font-display tracking-wider text-accent-orange uppercase mt-1">
-            World Systems · Access Doctrine
+            Morneven Institute
           </p>
         </div>
       </div>
 
-      <div className="p-6 md:p-8 space-y-8">
+      <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 md:p-8 space-y-8">
         <div className="mecha-line" />
-
-        {/* Personnel primer */}
-        <div className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
-          <section className="hud-border bg-card p-4 md:p-5 space-y-3">
-            <div className="flex items-center gap-2 text-primary">
-              <ShieldCheck className="h-4 w-4" />
-              <h2 className="font-heading text-sm tracking-[0.15em] uppercase">
-                What Personnel Means
-              </h2>
-            </div>
-            <p className="text-sm font-body text-foreground/80 leading-relaxed text-justify">
-              In Morneven, <span className="text-foreground font-semibold">personnel</span> refers to every authenticated
-              institute-affiliated operator who can be assigned clearance, doctrine scope, and a functional division.
-              Personnel are not grouped by prestige, but by the kind of institutional burden they carry and the access
-              required to carry it safely.
-            </p>
-            <p className="text-sm font-body text-foreground/80 leading-relaxed text-justify">
-              The page below should be read as two systems working together:
-              the <span className="text-foreground font-semibold">division</span> explains what kind of work a person is
-              expected to perform, while the <span className="text-foreground font-semibold">Personnel Level</span> explains
-              how far that person can act, see, approve, and override inside the institute.
-            </p>
-          </section>
-
-          <section className="hud-border bg-card p-4 md:p-5 space-y-3">
-            <div className="flex items-center gap-2 text-primary">
-              <Info className="h-4 w-4" />
-              <h2 className="font-heading text-sm tracking-[0.15em] uppercase">
-                Reading Guide
-              </h2>
-            </div>
-            <ul className="text-sm font-body text-foreground/80 leading-relaxed list-disc pl-5 space-y-1">
-              <li>Division explains operational identity, role, and doctrine burden.</li>
-              <li>Emblem explains the symbolic language attached to that division.</li>
-              <li>PL explains visibility, authority, and override scope inside the same division.</li>
-              <li>Equivalent PL across divisions means equal clearance, not equal task profile.</li>
-            </ul>
-          </section>
-        </div>
 
         {/* Doctrine note */}
         <div className="hud-border bg-card p-4 md:p-5 space-y-2 max-w-3xl">
           <div className="flex items-center gap-2 text-primary">
             <ShieldCheck className="h-4 w-4" />
             <h2 className="font-heading text-sm tracking-[0.15em] uppercase">
-              Doctrine
+              How clearance works
             </h2>
           </div>
-          <p className="text-sm font-body text-foreground/80 leading-relaxed text-justify">
-            Personnel Level (PL) governs facility access, intel visibility, and
-            operational authority. It is <span className="text-foreground font-semibold">not</span> a
-            social caste, salary band, or measure of personal worth. Each of
-            the four career tracks below carries an equivalent ladder; an L5
-            Mechanic and an L5 Executive hold equal clearance within their
-            domains.
+          <p className="text-sm font-body text-foreground/80 leading-relaxed">
+            A division defines a person’s work. Personnel Level (PL) determines which facilities,
+            records, and approvals they can access. An L5 Mechanic and an L5 Executive hold equal
+            clearance within their respective divisions.
           </p>
           <div className="flex flex-wrap gap-2 pt-2">
             <span className="inline-flex items-center gap-1 text-[10px] font-display tracking-wider uppercase px-2 py-1 rounded-sm border border-accent-orange/40 bg-accent-orange/10 text-accent-orange">
@@ -132,6 +90,7 @@ export default function PersonnelLevelPage() {
           ].map((opt) => (
             <button
               key={opt.key}
+              aria-pressed={tab === opt.key}
               onClick={() => setTab(opt.key as TabKey)}
               className={`px-3 sm:px-4 py-2 text-[11px] font-display tracking-[0.1em] uppercase border rounded-sm transition-colors
                 ${
@@ -151,11 +110,6 @@ export default function PersonnelLevelPage() {
             <h2 className="font-heading text-sm tracking-[0.15em] uppercase text-foreground">
               Division Registry
             </h2>
-            <p className="text-sm font-body text-foreground/75 leading-relaxed text-justify max-w-4xl">
-              Each division below describes a different operational philosophy inside Morneven. The emblem is treated as
-              a doctrinal shorthand, not decoration, and is meant to communicate the type of pressure, responsibility, and
-              institutional logic that division carries.
-            </p>
           </div>
 
           <div className="grid gap-4 xl:grid-cols-2">
@@ -181,7 +135,7 @@ export default function PersonnelLevelPage() {
                       {trackInfo.short}
                     </span>
                   </div>
-                  <p className="text-sm font-body leading-relaxed text-justify text-foreground/90">
+                  <p className="text-sm font-body leading-relaxed text-foreground/90">
                     {trackInfo.summary}
                   </p>
                 </div>
@@ -192,7 +146,7 @@ export default function PersonnelLevelPage() {
                   <p className="font-heading text-sm tracking-[0.15em] uppercase text-foreground">
                     Division Brief
                   </p>
-                  <p className="text-sm font-body leading-relaxed text-justify text-foreground/80">
+                  <p className="text-sm font-body leading-relaxed text-foreground/80">
                     {trackInfo.description}
                   </p>
                 </div>
@@ -204,7 +158,7 @@ export default function PersonnelLevelPage() {
                   <p className="text-[10px] font-display tracking-[0.12em] uppercase text-accent-orange">
                     {trackInfo.emblemTitle}
                   </p>
-                  <p className="text-sm font-body leading-relaxed text-justify text-muted-foreground">
+                  <p className="text-sm font-body leading-relaxed text-muted-foreground">
                     {trackInfo.emblemDescription}
                   </p>
                 </div>
@@ -215,7 +169,7 @@ export default function PersonnelLevelPage() {
         </div>
 
         {/* Matrix table - desktop */}
-        <div className="hidden md:block hud-border bg-card overflow-hidden">
+        <div className="hidden lg:block hud-border bg-card overflow-x-auto">
           <table className="w-full text-sm font-body">
             <thead>
               <tr className="border-b border-border bg-muted/40">
@@ -273,7 +227,7 @@ export default function PersonnelLevelPage() {
         </div>
 
         {/* Mobile: stacked per-track lists */}
-        <div className="md:hidden space-y-4">
+        <div className="lg:hidden space-y-4">
           {visibleTracks.map((t) => (
             <div key={t.key} className="hud-border bg-card overflow-hidden">
               <div className="border-b border-border bg-muted/40 px-3 py-2">

@@ -193,7 +193,7 @@ function EditorSection({
               </span>
             ) : null}
           </span>
-          {description ? <span className="block text-xs leading-5 text-muted-foreground text-justify">{description}</span> : null}
+          {description ? <span className="block text-xs leading-5 text-muted-foreground">{description}</span> : null}
         </span>
         <ChevronDown
           className={`mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`}
@@ -764,7 +764,7 @@ export default function AuthorDashboard() {
     showValidation({
       variant: "warning",
       title: "Unsaved changes",
-      description: "There are author panel changes that have not been saved. Save first if you want to keep them.",
+      description: "Leaving discards your unsaved changes.",
       confirmLabel: "Discard changes",
       cancelLabel: "Back to editing",
       onConfirm,
@@ -784,7 +784,7 @@ export default function AuthorDashboard() {
     showValidation({
       variant: "warning",
       title: "Unsaved changes",
-      description: "This edit form has changes that have not been saved. Save first if you want to keep them.",
+      description: "Closing discards your unsaved edits.",
       confirmLabel: "Discard changes",
       cancelLabel: "Back to editing",
       onConfirm: () => resetEditSession(target.key),
@@ -832,7 +832,7 @@ export default function AuthorDashboard() {
       showValidation({
         variant: "warning",
         title: "Unsaved changes",
-        description: "There are author panel changes that have not been saved. Save first if you want to keep them.",
+        description: "Leaving discards your unsaved changes.",
         confirmLabel: "Discard changes",
         cancelLabel: "Back to editing",
         onConfirm: () => {
@@ -2162,7 +2162,7 @@ export default function AuthorDashboard() {
                 value={ccSettings.welcomeMessage}
                 onChange={(e) => setCcSettings({ ...ccSettings, welcomeMessage: e.target.value })}
                 className={inputClass}
-                placeholder="Here's your operational overview."
+                placeholder="Optional welcome message"
               />
             </div>
 
@@ -2302,7 +2302,7 @@ export default function AuthorDashboard() {
 
           <EditorSection
             title="Core Fields"
-            description="Identity, media, status, and type-specific fields."
+
           >
           <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 [&>*]:min-w-0">
             {/* Title/Name */}
@@ -2334,7 +2334,7 @@ export default function AuthorDashboard() {
                 thumbnailAspectRatio={1}
                 thumbnailAspectLabel="1:1"
                 thumbnailCropTitle="Crop Profile Photo"
-                thumbnailCropDescription="Profile photo will be cropped to 1:1 and compressed before upload. Use the circular guide to position the face."
+                thumbnailCropDescription="Center the face in the circle for a square profile photo."
                 thumbnailCropGuide="profile"
                 allowedModes={thumbnailUploadModes}
               />
@@ -2723,7 +2723,7 @@ export default function AuthorDashboard() {
           {hasDocs && (
             <EditorSection
               title="Documentation"
-              description="Images, videos, files, captions, and document dates. Newest dates are shown first."
+              description="Documents appear newest first."
               badge={`${(editing.docs || []).length} item${(editing.docs || []).length === 1 ? "" : "s"}`}
             >
             <div className="space-y-3">
@@ -2812,7 +2812,7 @@ export default function AuthorDashboard() {
           {editorTab === "lore" && (
             <EditorSection
               title="Field Records"
-              description="Internal notes and observations displayed on lore detail pages."
+              description="These notes appear on the lore entry."
               badge={`${(editing.fieldNotes || []).length + (editing.observations || []).length} item${(editing.fieldNotes || []).length + (editing.observations || []).length === 1 ? "" : "s"}`}
             >
             <div className="grid gap-4 lg:grid-cols-2">
@@ -2839,7 +2839,7 @@ export default function AuthorDashboard() {
           {isCharacter && (
             <EditorSection
               title="Anecdotes"
-              description="Character-specific anecdotes shown in the Anecdotes tab on the character detail page."
+
               badge={`${(editing.anecdotes || []).length} item${(editing.anecdotes || []).length === 1 ? "" : "s"}`}
             >
               <FieldEntryEditor
@@ -2857,7 +2857,7 @@ export default function AuthorDashboard() {
           {(isCharacter || isCreature) && (
             <EditorSection
               title="Skills"
-              description="Combat, support, utility skills, attribute tags, icons, and restrictions."
+
               badge={`${(editing.skills || []).length} item${(editing.skills || []).length === 1 ? "" : "s"}`}
             >
             <SkillFeatureEditor
@@ -2872,7 +2872,7 @@ export default function AuthorDashboard() {
           {(isPlace || isTech || isEvent || isOther || isProject) && (
             <EditorSection
               title="Features"
-              description="Reusable feature cards, summaries, tags, icons, and restrictions."
+
               badge={`${(editing.features || []).length} item${(editing.features || []).length === 1 ? "" : "s"}`}
             >
             <SkillFeatureEditor
@@ -2888,7 +2888,7 @@ export default function AuthorDashboard() {
           {isCharacter && (
             <EditorSection
               title="Contributions"
-              description="Notable achievements, missions, and historical works."
+
               badge={`${(editing.contributions || []).length} item${(editing.contributions || []).length === 1 ? "" : "s"}`}
             >
             <div className="space-y-3">
@@ -2899,7 +2899,7 @@ export default function AuthorDashboard() {
                 </button>
               </div>
               {(editing.contributions || []).length === 0 && (
-                <p className="text-[11px] font-body text-muted-foreground italic">No contributions yet. Use ADD CONTRIBUTION to log notable achievements, missions, or works.</p>
+                <p className="text-[11px] font-body text-muted-foreground italic">No contributions yet.</p>
               )}
               {(editing.contributions || []).map((ctr, idx) => (
                 <div key={ctr.id} ref={newItemRef(ctr.id)} className="flex gap-2 items-start p-3 bg-muted/50 rounded-sm border border-border">
@@ -2924,7 +2924,7 @@ export default function AuthorDashboard() {
           {isProject && (
             <EditorSection
               title="Patch Notes"
-              description="Project version history and release notes."
+
               badge={`${(editing.patches || []).length} item${(editing.patches || []).length === 1 ? "" : "s"}`}
             >
             <div className="space-y-3">
@@ -2960,7 +2960,7 @@ export default function AuthorDashboard() {
           {!isGallery && (
             <EditorSection
               title="Metadata"
-              description="Production credits and metadata surfaced on detail pages."
+
             >
             <MetadataEditor
               value={editing.meta}

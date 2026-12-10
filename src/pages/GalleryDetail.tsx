@@ -32,11 +32,10 @@ export default function GalleryDetail() {
       };
     }
 
-    getGalleryItem(id).then((g) => {
-      if (!active) return;
-      setItem(g ?? null);
-      setLoading(false);
-    });
+    void getGalleryItem(id)
+      .then((entry) => { if (active) setItem(entry ?? null); })
+      .catch(() => { if (active) setItem(null); })
+      .finally(() => { if (active) setLoading(false); });
 
     return () => {
       active = false;
@@ -85,13 +84,13 @@ export default function GalleryDetail() {
   return (
     <div className="space-y-0">
       {/* Header with back link */}
-      <div className="p-6 md:p-8 border-b border-border">
+      <div className="p-4 sm:p-6 md:p-8 border-b border-border">
         <Link to="/gallery" className="inline-flex items-center gap-1 text-xs font-heading text-muted-foreground hover:text-foreground transition-colors">
           <ArrowLeft className="h-3 w-3" /> BACK TO GALLERY
         </Link>
       </div>
 
-      <div className="p-6 md:p-8 space-y-6">
+      <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 md:p-8 space-y-6">
       {/* Media Display */}
       <div className="hud-border bg-card overflow-hidden">
         {item.type === "video" && item.videoUrl ? (
@@ -116,7 +115,7 @@ export default function GalleryDetail() {
       <div className="space-y-2">
         <h1 className="font-display text-xl tracking-[0.1em] text-primary">{item.title.toUpperCase()}</h1>
         <div className="mecha-line w-32" />
-        <p className="text-sm font-body text-foreground/80 leading-relaxed text-justify">{item.caption}</p>
+        <p className="text-sm font-body text-foreground/80 leading-relaxed">{item.caption}</p>
         {item.uploadedBy && (
           <p className="text-[10px] font-display uppercase tracking-[0.12em] text-muted-foreground">
             Published by <span className="text-foreground">{item.uploadedBy}</span>
@@ -129,6 +128,8 @@ export default function GalleryDetail() {
           </span>
           <button
             type="button"
+            aria-label="Like"
+            aria-pressed={item.viewerReaction === "like"}
             onClick={() => handleReaction("like")}
             disabled={role === "guest"}
             className={`inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[10px] font-display uppercase tracking-[0.08em] transition-colors ${
@@ -142,6 +143,8 @@ export default function GalleryDetail() {
           </button>
           <button
             type="button"
+            aria-label="Dislike"
+            aria-pressed={item.viewerReaction === "dislike"}
             onClick={() => handleReaction("dislike")}
             disabled={role === "guest"}
             className={`inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[10px] font-display uppercase tracking-[0.08em] transition-colors ${

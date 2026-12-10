@@ -119,12 +119,12 @@ export default function MapPage() {
   };
 
   return (
-    <div className="p-4 sm:p-6 md:p-8 space-y-4">
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 md:p-8 space-y-4">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="font-display text-xl sm:text-2xl tracking-[0.1em] text-primary">GEMORA - INTERACTIVE MAP</h1>
+          <h1 className="font-display text-xl sm:text-2xl tracking-[0.1em] text-primary">Gemora map</h1>
           <div className="mecha-line w-32 mt-2" />
-          <p className="text-sm font-body text-muted-foreground mt-2">Drag or touch and move to pan, use the controls to zoom, then open any marker for details.</p>
+          <p className="text-sm font-body text-muted-foreground mt-2">Drag to pan. Select a marker for details.</p>
         </div>
       </div>
 
@@ -132,7 +132,7 @@ export default function MapPage() {
         <ContentState
           kind="error"
           title="Live map data unavailable"
-          description={`The page is showing fallback terrain because the backend map request failed. ${mapError}`}
+          description={`Showing the base map. ${mapError}`}
           actionLabel="Retry"
           onAction={() => { void refresh(); }}
           className="bg-card/65"
@@ -141,9 +141,9 @@ export default function MapPage() {
 
       {/* Filter */}
       <div className="flex flex-wrap gap-2">
-        <button onClick={() => setFilter("all")} className={`px-3 py-2 text-xs font-display tracking-wider uppercase border rounded-sm transition-colors ${filter === "all" ? "bg-primary text-primary-foreground border-primary" : "border-border text-foreground/80 hover:bg-muted"}`}>All</button>
+        <button aria-pressed={filter === "all"} onClick={() => setFilter("all")} className={`px-3 py-2 text-xs font-display tracking-wider uppercase border rounded-sm transition-colors ${filter === "all" ? "bg-primary text-primary-foreground border-primary" : "border-border text-foreground/80 hover:bg-muted"}`}>All</button>
         {(Object.keys(STATUS_STYLES) as MapZoneStatus[]).map((s) => (
-          <button key={s} onClick={() => setFilter(s)} className={`flex items-center gap-1.5 px-3 py-2 text-xs font-display tracking-wider uppercase border rounded-sm transition-colors ${filter === s ? "bg-primary text-primary-foreground border-primary" : "border-border text-foreground/80 hover:bg-muted"}`}>
+          <button key={s} aria-pressed={filter === s} onClick={() => setFilter(s)} className={`flex items-center gap-1.5 px-3 py-2 text-xs font-display tracking-wider uppercase border rounded-sm transition-colors ${filter === s ? "bg-primary text-primary-foreground border-primary" : "border-border text-foreground/80 hover:bg-muted"}`}>
             <span className={`h-2 w-2 rounded-full ${STATUS_STYLES[s].color}`} />
             {STATUS_STYLES[s].label}
           </button>
@@ -154,9 +154,9 @@ export default function MapPage() {
       <div className="relative hud-border bg-card overflow-hidden h-[60vh] sm:h-[70vh]">
         {/* Zoom controls */}
         <div className="absolute top-3 right-3 z-30 flex flex-col gap-1">
-          <button data-map-control="true" onClick={zoomIn} className="h-8 w-8 rounded-sm border border-border bg-background/90 backdrop-blur flex items-center justify-center hover:bg-muted transition-colors" aria-label="Zoom in"><Plus className="h-4 w-4" /></button>
-          <button data-map-control="true" onClick={zoomOut} className="h-8 w-8 rounded-sm border border-border bg-background/90 backdrop-blur flex items-center justify-center hover:bg-muted transition-colors" aria-label="Zoom out"><Minus className="h-4 w-4" /></button>
-          <button data-map-control="true" onClick={reset} className="h-8 w-8 rounded-sm border border-border bg-background/90 backdrop-blur flex items-center justify-center hover:bg-muted transition-colors" aria-label="Reset view"><RotateCcw className="h-3.5 w-3.5" /></button>
+          <button data-map-control="true" onClick={zoomIn} className="h-10 w-10 rounded-sm border border-border bg-background/90 backdrop-blur flex items-center justify-center hover:bg-muted transition-colors" aria-label="Zoom in"><Plus className="h-4 w-4" /></button>
+          <button data-map-control="true" onClick={zoomOut} className="h-10 w-10 rounded-sm border border-border bg-background/90 backdrop-blur flex items-center justify-center hover:bg-muted transition-colors" aria-label="Zoom out"><Minus className="h-4 w-4" /></button>
+          <button data-map-control="true" onClick={reset} className="h-10 w-10 rounded-sm border border-border bg-background/90 backdrop-blur flex items-center justify-center hover:bg-muted transition-colors" aria-label="Reset view"><RotateCcw className="h-3.5 w-3.5" /></button>
         </div>
 
         <div
@@ -245,7 +245,7 @@ export default function MapPage() {
               <span className={`h-2 w-2 rounded-full ${STATUS_STYLES[activeMarker.status].color}`} />
               <span className="text-[10px] font-display tracking-wider uppercase text-muted-foreground">{STATUS_STYLES[activeMarker.status].label} Zone</span>
             </div>
-            <p className="text-xs font-body text-foreground/80 text-justify">{activeMarker.description}</p>
+            <p className="text-xs font-body text-foreground/80">{activeMarker.description}</p>
             {activeMarker.loreLink && (
               <Link data-map-control="true" to={activeMarker.loreLink} className="inline-flex items-center gap-1 text-xs font-heading text-primary hover:underline">
                 Open Wiki Entry <ExternalLink className="h-3 w-3" />
@@ -258,8 +258,7 @@ export default function MapPage() {
           <div className="absolute inset-x-3 bottom-3 z-30 sm:inset-x-auto sm:right-3 sm:max-w-sm">
             <ContentState
               kind="loading"
-              title="Loading map dataset"
-              description="Markers and map assets are being requested from the backend."
+              title="Loading map"
               compact
               className="bg-background/95 backdrop-blur"
             />
@@ -270,8 +269,9 @@ export default function MapPage() {
           <div className="absolute inset-x-3 bottom-3 z-30 sm:inset-x-auto sm:right-3 sm:max-w-sm">
             <ContentState
               kind="empty"
-              title="No markers match this filter"
-              description="Switch zone status or reset filters to reveal map markers again."
+              title={filter === "all" ? "No map markers yet" : "No markers match this filter"}
+              actionLabel={filter === "all" ? undefined : "Show all zones"}
+              onAction={() => setFilter("all")}
               compact
               className="bg-background/95 backdrop-blur"
             />

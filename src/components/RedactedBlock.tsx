@@ -18,7 +18,7 @@ interface RedactedBlockProps {
  */
 export default function RedactedBlock({
   fullDesc,
-  paragraphClass = "text-sm font-body text-foreground/80 leading-relaxed whitespace-pre-line text-justify hyphens-auto",
+  paragraphClass = "text-sm font-body text-foreground/80 leading-relaxed whitespace-pre-line hyphens-auto",
 }: RedactedBlockProps) {
   const { personnelLevel } = useAuth();
   const segments = splitRestricted(fullDesc);
@@ -40,11 +40,8 @@ export default function RedactedBlock({
                   {seg.track ? ` / ${seg.track.toUpperCase()} track` : ""}
                 </span>
               </div>
-              <p className="text-xs font-body text-muted-foreground leading-relaxed text-justify">
-                The remainder of this section contains operational detail above
-                your current Personnel Level (L{personnelLevel}). A redacted
-                summary is on file; full text is sealed pending clearance
-                review.
+              <p className="text-xs font-body text-muted-foreground leading-relaxed">
+                Your clearance is L{personnelLevel}.
               </p>
               <Link
                 to={`/lore/other/${PL_LORE_ID}`}

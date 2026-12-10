@@ -9,7 +9,7 @@ type ContentStateTone = "default" | "warning" | "danger";
 type ContentStateProps = {
   kind: ContentStateKind;
   title: string;
-  description: string;
+  description?: string;
   actionLabel?: string;
   onAction?: () => void;
   className?: string;
@@ -44,6 +44,7 @@ export function ContentState({
 
   return (
     <div
+      role={kind === "error" ? "alert" : kind === "loading" ? "status" : undefined}
       className={cn(
         "hud-border-sm bg-background/55 text-center",
         compact ? "space-y-3 p-4" : "space-y-4 p-5",
@@ -60,8 +61,8 @@ export function ContentState({
       </div>
 
       <div className="space-y-1.5">
-        <p className="font-heading text-sm tracking-[0.12em] text-foreground uppercase">{title}</p>
-        <p className="mx-auto max-w-xl text-sm leading-6 text-muted-foreground text-justify">{description}</p>
+        <p className="text-sm font-semibold text-foreground">{title}</p>
+        {description && <p className="mx-auto max-w-prose break-words text-sm leading-6 text-muted-foreground">{description}</p>}
       </div>
 
       {actionLabel && onAction && (

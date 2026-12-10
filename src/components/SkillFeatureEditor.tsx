@@ -514,16 +514,14 @@ export default function SkillFeatureEditor({ variant, items, onChange }: SkillFe
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1">
-              <label className={labelClass}>Search Icon</label>
+              <label className={labelClass} htmlFor="icon-library-search">Search icons</label>
               <input
+                id="icon-library-search"
                 value={iconQuery}
                 onChange={(e) => setIconQuery(e.target.value)}
-                placeholder="Search Lucide icon name..."
+                placeholder="Icon name"
                 className={inputClass}
               />
-              <p className="text-[10px] font-body text-muted-foreground">
-                Use these as placeholder icons until the final uploaded icon is available.
-              </p>
             </div>
             <div className="max-h-[60vh] overflow-y-auto rounded-sm border border-border bg-background/40 p-3">
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">

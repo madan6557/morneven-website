@@ -256,7 +256,7 @@ function defaultTitle(variant: ValidationVariant) {
     case "error":
       return "Validation failed";
     case "warning":
-      return "Heads up";
+      return "Confirm action";
     case "success":
       return "Success";
     case "info":

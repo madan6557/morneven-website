@@ -57,7 +57,7 @@ function isNewNewsItem(item: NewsItem, now = Date.now()) {
 
 function StatCard({ icon: Icon, label, value, color, delay }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string | number; color: string; delay: number }) {
   return (
-    <motion.div {...fadeUp(delay)} className="hud-border bg-card flex items-center gap-3 p-3 sm:gap-4 sm:p-4">
+    <motion.div {...fadeUp(delay)} className="hud-border bg-card flex flex-wrap items-center gap-2 p-3 sm:gap-4 sm:p-4">
       <div className={`flex h-9 w-9 items-center justify-center rounded-lg sm:h-10 sm:w-10 ${color}`}>
         <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
       </div>
@@ -81,6 +81,7 @@ export default function HomePage() {
   const [stats, setStats] = useState<ContentStats>(emptyStats);
   const [settings, setSettings] = useState<CommandCenterSettings>(() => getCommandCenterSettings());
   const [snapshotStatus, setSnapshotStatus] = useState<SnapshotStatus>("loading");
+  const [hasSnapshot, setHasSnapshot] = useState(false);
   const [snapshotError, setSnapshotError] = useState("");
 
   const refresh = useCallback(async (preserveContent = false) => {
@@ -93,6 +94,7 @@ export default function HomePage() {
       const snapshot = await getCommandCenterSnapshot();
       if (!isMountedRef.current) return;
 
+      setHasSnapshot(true);
       setSettings(snapshot.settings);
       setStats(snapshot.stats);
       setProjects(snapshot.sections.projects);
@@ -110,6 +112,7 @@ export default function HomePage() {
           : error.message
         : "The command center feed could not be loaded.";
       if (!preserveContent) {
+        setHasSnapshot(false);
         setStats(emptyStats);
         setProjects([]);
         setNews([]);
@@ -148,9 +151,6 @@ export default function HomePage() {
   };
 
   const showBlockingStatus = snapshotStatus !== "ready";
-  const statusDescription = snapshotStatus === "loading"
-    ? "Live dashboard data is loading. Existing layout settings will appear first, then content blocks will populate."
-    : `Live dashboard data could not be loaded. ${snapshotError || "The API request failed."}`;
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 p-3 sm:space-y-6 sm:p-6 md:space-y-8 md:p-8">
@@ -171,27 +171,27 @@ export default function HomePage() {
       {showBlockingStatus && (
         <ContentState
           kind={snapshotStatus}
-          title={snapshotStatus === "loading" ? "Preparing command center" : "Command center unavailable"}
-          description={statusDescription}
+          title={snapshotStatus === "loading" ? "Loading command center" : hasSnapshot ? "Couldn’t refresh command center" : "Command center unavailable"}
+          description={snapshotError || undefined}
           actionLabel={snapshotStatus === "error" ? "Retry" : undefined}
-          onAction={snapshotStatus === "error" ? (() => { void refresh(); }) : undefined}
+          onAction={snapshotStatus === "error" ? (() => { void refresh(hasSnapshot); }) : undefined}
           className="bg-card/65"
         />
       )}
 
       {/* Stat Cards */}
-      {settings.showStats && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <StatCard icon={FolderKanban} label="Total Projects" value={snapshotStatus === "loading" ? "..." : snapshotStatus === "error" ? "--" : stats.totalProjects} color="bg-primary/20 text-primary" delay={0.05} />
-          <StatCard icon={Activity} label="In Progress" value={snapshotStatus === "loading" ? "..." : snapshotStatus === "error" ? "--" : stats.activeProjects} color="bg-success/20 text-success" delay={0.1} />
-          <StatCard icon={BookOpen} label="Lore Entries" value={snapshotStatus === "loading" ? "..." : snapshotStatus === "error" ? "--" : stats.totalLore} color="bg-secondary/20 text-secondary" delay={0.15} />
-          <StatCard icon={Image} label="Gallery Items" value={snapshotStatus === "loading" ? "..." : snapshotStatus === "error" ? "--" : stats.totalGallery} color="bg-accent/20 text-accent-foreground" delay={0.2} />
+      {hasSnapshot && settings.showStats && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <StatCard icon={FolderKanban} label="Total Projects" value={stats.totalProjects} color="bg-primary/20 text-primary" delay={0.05} />
+          <StatCard icon={Activity} label="In Progress" value={stats.activeProjects} color="bg-success/20 text-success" delay={0.1} />
+          <StatCard icon={BookOpen} label="Lore Entries" value={stats.totalLore} color="bg-secondary/20 text-secondary" delay={0.15} />
+          <StatCard icon={Image} label="Gallery Items" value={stats.totalGallery} color="bg-accent/20 text-accent-foreground" delay={0.2} />
         </div>
       )}
 
       {/* Main Grid */}
-      {(settings.showProjects || settings.showNews) && (
-        <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
+      {hasSnapshot && (settings.showProjects || settings.showNews) && (
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
           {settings.showProjects && (
             <motion.div {...fadeUp(0.1)} className="lg:col-span-2 hud-border bg-card p-4 sm:p-5 space-y-4 glow-primary min-w-0">
               <div className="flex items-center justify-between gap-2">
@@ -204,27 +204,10 @@ export default function HomePage() {
               </div>
               <div className="mecha-line" />
               <div className="space-y-3">
-                {snapshotStatus === "loading" ? (
-                  <ContentState
-                    kind="loading"
-                    title="Loading project feed"
-                    description="Project status cards are being requested from the live dashboard snapshot."
-                    compact
-                  />
-                ) : snapshotStatus === "error" && projects.length === 0 ? (
-                  <ContentState
-                    kind="error"
-                    title="Project feed unavailable"
-                    description="The project status feed could not be loaded from the backend."
-                    actionLabel="Retry"
-                    onAction={() => { void refresh(); }}
-                    compact
-                  />
-                ) : projects.length === 0 ? (
+                {projects.length === 0 ? (
                   <ContentState
                     kind="empty"
                     title="No project highlights"
-                    description="No project has been pinned into the command center snapshot yet."
                     compact
                   />
                 ) : projects.map((p) => (
@@ -237,7 +220,7 @@ export default function HomePage() {
                       <p className="text-sm font-heading text-foreground group-hover:text-primary transition-colors truncate">
                         {p.title}
                       </p>
-                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground text-justify sm:text-xs">{p.shortDesc}</p>
+                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground sm:text-xs">{p.shortDesc}</p>
                     </div>
                     <span className={`text-[10px] sm:text-xs font-display tracking-wider uppercase flex-shrink-0 ${statusColor[p.status] || "text-muted-foreground"}`}>
                       {p.status}
@@ -255,32 +238,11 @@ export default function HomePage() {
               </h3>
               <div className="mecha-line" />
               <ul className="space-y-3">
-                {snapshotStatus === "loading" ? (
-                  <li>
-                    <ContentState
-                      kind="loading"
-                      title="Loading news feed"
-                      description="Recent briefings are being requested from the live dashboard snapshot."
-                      compact
-                    />
-                  </li>
-                ) : snapshotStatus === "error" && news.length === 0 ? (
-                  <li>
-                    <ContentState
-                      kind="error"
-                      title="News feed unavailable"
-                      description="Briefing entries could not be loaded from the backend."
-                      actionLabel="Retry"
-                      onAction={() => { void refresh(); }}
-                      compact
-                    />
-                  </li>
-                ) : news.length === 0 ? (
+                {news.length === 0 ? (
                   <li>
                     <ContentState
                       kind="empty"
                       title="No briefing posted"
-                      description="The news feed is active, but there are no entries to display yet."
                       compact
                     />
                   </li>
@@ -329,8 +291,8 @@ export default function HomePage() {
       )}
 
       {/* Second Row */}
-      {(settings.showCharacters || settings.showPlaces || settings.showTechnology) && (
-        <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
+      {hasSnapshot && (settings.showCharacters || settings.showPlaces || settings.showTechnology) && (
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
           {settings.showCharacters && (
             <motion.div {...fadeUp(0.2)} className="hud-border bg-card p-4 sm:p-5 space-y-4 glow-primary">
               <div className="flex items-center justify-between gap-2">
@@ -343,27 +305,10 @@ export default function HomePage() {
               </div>
               <div className="mecha-line" />
               <div className="space-y-3">
-                {snapshotStatus === "loading" ? (
-                  <ContentState
-                    kind="loading"
-                    title="Loading personnel"
-                    description="Personnel spotlight entries are being prepared."
-                    compact
-                  />
-                ) : snapshotStatus === "error" && characters.length === 0 ? (
-                  <ContentState
-                    kind="error"
-                    title="Personnel unavailable"
-                    description="Character spotlight data could not be loaded."
-                    actionLabel="Retry"
-                    onAction={() => { void refresh(); }}
-                    compact
-                  />
-                ) : characters.length === 0 ? (
+                {characters.length === 0 ? (
                   <ContentState
                     kind="empty"
-                    title="No personnel spotlight"
-                    description="No character is currently featured in this panel."
+                    title="No featured personnel"
                     compact
                   />
                 ) : characters.map((c) => {
@@ -415,27 +360,10 @@ export default function HomePage() {
               </div>
               <div className="mecha-line" />
               <div className="space-y-3">
-                {snapshotStatus === "loading" ? (
-                  <ContentState
-                    kind="loading"
-                    title="Loading locations"
-                    description="Location entries are being requested."
-                    compact
-                  />
-                ) : snapshotStatus === "error" && places.length === 0 ? (
-                  <ContentState
-                    kind="error"
-                    title="Locations unavailable"
-                    description="Location cards could not be loaded."
-                    actionLabel="Retry"
-                    onAction={() => { void refresh(); }}
-                    compact
-                  />
-                ) : places.length === 0 ? (
+                {places.length === 0 ? (
                   <ContentState
                     kind="empty"
                     title="No featured locations"
-                    description="There is no location highlight configured for this panel."
                     compact
                   />
                 ) : places.map((p, index) => (
@@ -445,7 +373,7 @@ export default function HomePage() {
                     className="block p-2 rounded-md hover:bg-background/50 transition-colors group"
                   >
                     <p className="text-sm font-heading text-foreground group-hover:text-primary transition-colors truncate">{p.name}</p>
-                    <p className="text-xs text-muted-foreground text-justify mt-0.5 line-clamp-2">{p.type} / {p.shortDesc}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{p.type} / {p.shortDesc}</p>
                   </Link>
                 ))}
               </div>
@@ -464,27 +392,10 @@ export default function HomePage() {
               </div>
               <div className="mecha-line" />
               <div className="space-y-3">
-                {snapshotStatus === "loading" ? (
-                  <ContentState
-                    kind="loading"
-                    title="Loading technology"
-                    description="Technology references are being requested."
-                    compact
-                  />
-                ) : snapshotStatus === "error" && tech.length === 0 ? (
-                  <ContentState
-                    kind="error"
-                    title="Technology unavailable"
-                    description="Technology cards could not be loaded."
-                    actionLabel="Retry"
-                    onAction={() => { void refresh(); }}
-                    compact
-                  />
-                ) : tech.length === 0 ? (
+                {tech.length === 0 ? (
                   <ContentState
                     kind="empty"
                     title="No featured technology"
-                    description="No technology entry is currently pinned here."
                     compact
                   />
                 ) : tech.map((t, index) => (
@@ -504,7 +415,7 @@ export default function HomePage() {
       )}
 
       {/* Recent Gallery */}
-      {settings.showGallery && (
+      {hasSnapshot && settings.showGallery && (
         <motion.div {...fadeUp(0.35)} className="hud-border bg-card p-4 sm:p-5 space-y-4 glow-primary">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-heading text-xs sm:text-sm tracking-[0.15em] text-accent-orange uppercase flex items-center gap-2">
@@ -516,32 +427,11 @@ export default function HomePage() {
           </div>
           <div className="mecha-line" />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 lg:gap-3">
-            {snapshotStatus === "loading" ? (
-              <div className="col-span-full">
-                <ContentState
-                  kind="loading"
-                  title="Loading gallery"
-                  description="Recent media entries are being requested from the live snapshot."
-                  compact
-                />
-              </div>
-            ) : snapshotStatus === "error" && gallery.length === 0 ? (
-              <div className="col-span-full">
-                <ContentState
-                  kind="error"
-                  title="Gallery unavailable"
-                  description="Recent media entries could not be loaded."
-                  actionLabel="Retry"
-                  onAction={() => { void refresh(); }}
-                  compact
-                />
-              </div>
-            ) : gallery.length === 0 ? (
+            {gallery.length === 0 ? (
               <div className="col-span-full">
                 <ContentState
                   kind="empty"
                   title="No recent gallery items"
-                  description="The gallery is active, but there is no recent media selected for this panel."
                   compact
                 />
               </div>
@@ -577,10 +467,10 @@ export default function HomePage() {
           <div className="mecha-line" />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 lg:gap-3">
             {[
-              { label: "Projects", to: "/projects", icon: FolderKanban, desc: "View all projects" },
-              { label: "Gallery", to: "/gallery", icon: Image, desc: "Browse artwork" },
-              { label: "Lore Wiki", to: "/lore", icon: BookOpen, desc: "Explore the world" },
-              { label: "Settings", to: "/settings", icon: Zap, desc: "Preferences" },
+              { label: "Projects", to: "/projects", icon: FolderKanban },
+              { label: "Gallery", to: "/gallery", icon: Image },
+              { label: "Lore Wiki", to: "/lore", icon: BookOpen },
+              { label: "Settings", to: "/settings", icon: Zap },
             ].map((q) => (
               <Link
                 key={q.to}
@@ -590,7 +480,6 @@ export default function HomePage() {
                 <q.icon className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors flex-shrink-0" />
                 <div className="min-w-0">
                   <p className="text-sm font-heading text-foreground group-hover:text-primary transition-colors truncate">{q.label}</p>
-                  <p className="hidden truncate text-[10px] text-muted-foreground sm:block">{q.desc}</p>
                 </div>
               </Link>
             ))}
@@ -600,10 +489,6 @@ export default function HomePage() {
 
       {/* Footer status */}
       <motion.div {...fadeUp(0.45)} className="flex items-center justify-between gap-2 text-[10px] sm:text-xs text-muted-foreground font-heading tracking-wider px-1 pb-4 flex-wrap">
-        <div className="flex items-center gap-2">
-          <div className="h-1.5 w-1.5 rounded-full bg-accent-yellow animate-pulse" />
-          {snapshotStatus === "error" ? "LIVE DATA DEGRADED" : snapshotStatus === "loading" ? "SYNCING LIVE DATA" : "ALL SYSTEMS OPERATIONAL"}
-        </div>
         <button
           type="button"
           onClick={() => { void refresh(true); }}

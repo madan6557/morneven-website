@@ -1,4 +1,4 @@
-import { Bot, Crown, MessageCircle, Settings, Shield, Users } from "lucide-react";
+import { Bot, Crown, Settings, Shield, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Conversation } from "@/services/chatApi";
@@ -11,7 +11,7 @@ type Props = {
 
 export function ConversationDetailsDrawer({ conversation, myRole, onSettings }: Props) {
   if (!conversation) {
-    return <aside className="hidden xl:flex h-full flex-col border border-border/70 bg-card/70 p-4 text-sm text-muted-foreground"><p className="font-heading text-xs uppercase tracking-[0.14em] text-foreground">Details</p><p className="mt-4 leading-6">Select a conversation to inspect members and chat controls.</p></aside>;
+    return <aside className="hidden xl:flex h-full flex-col border border-border/70 bg-card/70 p-4 text-sm text-muted-foreground"><p className="font-heading text-xs uppercase tracking-[0.14em] text-foreground">Details</p><p className="mt-4 leading-6">Select a conversation to see its members.</p></aside>;
   }
   const activeMembers = conversation.members.filter((member) => member.status === "active");
   const policy = conversation.botPolicy;
@@ -24,8 +24,7 @@ export function ConversationDetailsDrawer({ conversation, myRole, onSettings }: 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         <section className="rounded-sm border border-border/70 bg-background/35 p-3"><div className="flex items-center gap-2 text-primary"><Users className="h-3.5 w-3.5" /><p className="font-display text-[10px] uppercase tracking-wider">Members {activeMembers.length}</p></div><div className="mt-3 space-y-2">{activeMembers.map((member) => <div key={member.username} className="flex items-center justify-between gap-2 text-xs"><span className="truncate text-foreground">{member.username}</span><span className="text-[9px] uppercase tracking-wider text-muted-foreground">{member.role}</span></div>)}</div></section>
         <section className="rounded-sm border border-border/70 bg-background/35 p-3"><div className="flex items-center gap-2 text-primary"><Bot className="h-3.5 w-3.5" /><p className="font-display text-[10px] uppercase tracking-wider">Bot policy</p></div><div className="mt-3 space-y-2 text-xs"><div className="flex items-center justify-between gap-2"><span className="text-muted-foreground">Mode</span><span className="font-display uppercase text-foreground">{policy?.mode ?? "disabled"}</span></div><div className="flex items-center justify-between gap-2"><span className="text-muted-foreground">Bot-to-bot</span><span className={policy?.allowBotToBot ? "text-primary" : "text-muted-foreground"}>{policy?.allowBotToBot ? "Allowed" : "Off"}</span></div><div className="flex items-center justify-between gap-2"><span className="text-muted-foreground">Allowed bots</span><span className="font-display text-foreground">{policy?.allowedIdentityIds?.length ?? 0}</span></div></div></section>
-        <div className="flex items-center gap-2 text-[10px] leading-5 text-muted-foreground"><MessageCircle className="h-3.5 w-3.5 shrink-0 text-primary" /> Messages are retained according to Morneven chat policy.</div>
-      </div>
+        </div>
     </aside>
   );
 }

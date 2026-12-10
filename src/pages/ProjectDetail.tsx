@@ -125,14 +125,14 @@ export default function ProjectDetail() {
   return (
     <div className="space-y-0">
       {/* Parallax-style header */}
-      <div className="relative h-64 md:h-80 overflow-hidden flex items-end" style={resolvedHeaderImage ? { backgroundImage: `url(${resolvedHeaderImage})`, backgroundSize: "cover", backgroundPosition: "center" } : { backgroundColor: "var(--color-muted)" }}>
+      <div className="relative min-h-64 md:min-h-80 overflow-hidden flex items-end" style={resolvedHeaderImage ? { backgroundImage: `url(${resolvedHeaderImage})`, backgroundSize: "cover", backgroundPosition: "center" } : { backgroundColor: "var(--color-muted)" }}>
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/50 to-transparent z-10" />
         {!resolvedHeaderImage && (
           <div className="absolute inset-0 flex items-center justify-center">
             <span className="font-display text-6xl text-muted-foreground/10 tracking-[0.3em]">MORNEVEN</span>
           </div>
         )}
-        <div className="relative z-20 p-6 md:p-8 w-full">
+        <div className="relative z-20 min-w-0 [overflow-wrap:anywhere] p-4 sm:p-6 md:p-8 w-full">
           <Link to="/projects" className="inline-flex items-center gap-1 text-xs font-heading text-muted-foreground hover:text-foreground transition-colors mb-3">
             <ArrowLeft className="h-3 w-3" /> BACK TO PROJECTS
           </Link>
@@ -148,7 +148,7 @@ export default function ProjectDetail() {
         </div>
       </div>
 
-      <div className="p-6 md:p-8 space-y-8">
+      <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 md:p-8 space-y-8">
         <div className="mecha-line" />
 
         <Tabs defaultValue="overview" className="w-full">
@@ -171,7 +171,7 @@ export default function ProjectDetail() {
             <DetailAdaptiveSection
               className="xl:grid-cols-[minmax(0,0.72fr)_minmax(320px,0.5fr)] 2xl:grid-cols-[minmax(0,0.68fr)_minmax(380px,0.52fr)]"
               aside={
-                project.features.length > 0 ? (
+                project.features?.length > 0 ? (
                   <SkillList items={project.features} variant="feature" gridClassName="lg:grid-cols-1" />
                 ) : null
               }
@@ -183,7 +183,7 @@ export default function ProjectDetail() {
 
           <TabsContent value="patches" className="mt-6 space-y-4">
             <h2 className="font-heading text-lg tracking-wider text-foreground uppercase">Patch Notes</h2>
-            {project.patches.length === 0 ? (
+            {!project.patches?.length ? (
               <div className="hud-border bg-card p-6 text-center">
                 <p className="text-sm font-body text-muted-foreground italic">No patch notes recorded.</p>
               </div>

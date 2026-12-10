@@ -241,7 +241,8 @@ export default function ActivityPage() {
             <button
               key={tab}
               type="button"
-              onClick={() => setActiveTab(tab)}
+              aria-pressed={activeTab === tab}
+                onClick={() => setActiveTab(tab)}
               className={`rounded-sm border px-3 py-2 text-[10px] font-display uppercase tracking-[0.1em] transition-colors ${
                 activeTab === tab
                   ? "border-primary bg-primary text-primary-foreground"
@@ -485,7 +486,7 @@ function ActivityVisitGraph({
           <div className="min-w-0">
             <h2 className="font-heading text-sm uppercase tracking-[0.12em] text-foreground">Visit Graph</h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Timeline of logged-in website visitors and content views. Tap a node to inspect the bucket.
+              Select a point to see visitors and views for that period.
             </p>
           </div>
         </div>

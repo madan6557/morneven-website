@@ -138,14 +138,14 @@ export default function PlaceDetail() {
 
   return (
     <div className="space-y-0">
-      <div className="relative h-64 md:h-80 overflow-hidden flex items-end" style={resolvedHeaderImage ? { backgroundImage: `url(${resolvedHeaderImage})`, backgroundSize: "cover", backgroundPosition: "center" } : { backgroundColor: "var(--color-muted)" }}>
+      <div className="relative min-h-64 md:min-h-80 overflow-hidden flex items-end" style={resolvedHeaderImage ? { backgroundImage: `url(${resolvedHeaderImage})`, backgroundSize: "cover", backgroundPosition: "center" } : { backgroundColor: "var(--color-muted)" }}>
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/60 to-transparent z-10" />
         {!resolvedHeaderImage && (
           <div className="absolute inset-0 flex items-center justify-center">
             <span className="font-display text-6xl text-muted-foreground/10 tracking-[0.3em]">GEMORA</span>
           </div>
         )}
-        <div className="relative z-20 p-6 md:p-8 w-full">
+        <div className="relative z-20 min-w-0 [overflow-wrap:anywhere] p-4 sm:p-6 md:p-8 w-full">
           <Link to="/lore" className="inline-flex items-center gap-1 text-xs font-heading text-muted-foreground hover:text-foreground transition-colors mb-3">
             <ArrowLeft className="h-3 w-3" /> BACK TO LORE
           </Link>
@@ -164,7 +164,7 @@ export default function PlaceDetail() {
         </div>
       </div>
 
-      <div className="p-6 md:p-8 space-y-8">
+      <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 md:p-8 space-y-8">
         <div className="mecha-line" />
 
         <button
@@ -203,7 +203,7 @@ export default function PlaceDetail() {
               }
             >
               <h2 className="font-heading text-lg tracking-wider text-foreground uppercase">Overview</h2>
-              <RedactedBlock fullDesc={place.fullDesc} paragraphClass="text-sm font-body text-foreground/80 leading-relaxed text-justify hyphens-auto whitespace-pre-line" />
+              <RedactedBlock fullDesc={place.fullDesc} paragraphClass="text-sm font-body text-foreground/80 leading-relaxed hyphens-auto whitespace-pre-line" />
             </DetailAdaptiveSection>
           </TabsContent>
           <TabsContent value="metadata" className="mt-6">

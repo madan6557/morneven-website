@@ -1,460 +1,150 @@
 import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
-import { BookOpen, Users, FlaskConical, Globe, ArrowRight, ExternalLink } from "lucide-react";
+import { ArrowRight, BookOpen, FlaskConical, Image, Map } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { useAuth } from "@/contexts/AuthContext";
 import logoColor from "@/assets/logo-color.webp";
 import kronLogo from "@/assets/kron-logo.svg";
 import omniLogo from "@/assets/omni-logo.svg";
 import waveLogo from "@/assets/wave-logo.svg";
 
-const fadeUp = {
-  hidden: { opacity: 0, y: 30 },
-  visible: (i: number) => ({
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.6, delay: i * 0.15 },
-  }),
-};
-
-const features = [
-  {
-    icon: FlaskConical,
-    title: "Research & Projects",
-    desc: "Track ongoing experiments and collaborative research across species and disciplines.",
-  },
-  {
-    icon: Users,
-    title: "Character Archives",
-    desc: "Meet the researchers, soldiers, and diplomats who shape the future of Gemora.",
-  },
-  {
-    icon: BookOpen,
-    title: "Lore & World Wiki",
-    desc: "Explore the deep history, places, and technology of this expansive universe.",
-  },
-  {
-    icon: Globe,
-    title: "Community Gallery",
-    desc: "Browse concept art, fan creations, and official visual development materials.",
-  },
+const sections = [
+  { href: "#features", label: "Archive" },
+  { href: "#about", label: "About" },
+  { href: "#technologies", label: "Software" },
 ];
 
-const socialLinks = [
-  { name: "Discord", url: "", label: "Community channel pending" },
-  { name: "Twitter / X", url: "", label: "Profile not public yet" },
-  { name: "YouTube", url: "", label: "Trailer channel pending" },
-  { name: "Instagram", url: "", label: "Behind the scenes soon" },
+const archiveLinks = [
+  { to: "/projects", icon: FlaskConical, title: "Projects", description: "Research and experiments" },
+  { to: "/lore", icon: BookOpen, title: "Lore", description: "Characters, places, and technology" },
+  { to: "/maps", icon: Map, title: "Maps", description: "Regions and landmarks of Gemora" },
+  { to: "/gallery", icon: Image, title: "Gallery", description: "Concept art and community work" },
+];
+
+const software = [
+  {
+    name: "OMNI",
+    logo: omniLogo,
+    platform: "Windows 11",
+    description: "Restore images and video with upscaling, inpainting, and optical flow.",
+  },
+  {
+    name: "KRON",
+    logo: kronLogo,
+    platform: "Android",
+    description: "Track personal finances offline with encrypted on-device storage.",
+  },
+  {
+    name: "WAVE",
+    logo: waveLogo,
+    platform: "Windows",
+    description: "Play and trim audio with global hotkeys, an overlay, and virtual audio routing.",
+  },
 ];
 
 export default function Landing() {
+  const { isAuthenticated } = useAuth();
+  const archivePath = isAuthenticated ? "/home" : "/auth";
+
   return (
-    <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
-      {/* ───── NAVBAR ───── */}
-      <nav className="fixed top-0 inset-x-0 z-50 backdrop-blur-md bg-background/70 border-b border-border">
-        <div className="max-w-6xl mx-auto flex items-center justify-between px-6 h-14">
-          <div className="flex items-center gap-2">
-            <img src={logoColor} alt="Morneven Logo" className="h-7 w-7" />
-            <span className="font-display text-sm tracking-[0.2em] text-primary uppercase">Morneven</span>
-          </div>
-          <div className="hidden md:flex items-center gap-8 text-xs font-heading font-normal tracking-wider text-muted-foreground uppercase">
-            <a href="#about" className="hover:text-primary transition-colors">About</a>
-            <a href="#features" className="hover:text-primary transition-colors">Features</a>
-            <a href="#technologies" className="hover:text-primary transition-colors">Technologies</a>
-            <a href="#community" className="hover:text-primary transition-colors">Community</a>
-          </div>
-          <Link
-            to="/auth"
-            className="text-xs font-display tracking-[0.15em] text-primary border border-primary/30 px-4 py-1.5 rounded hover:bg-primary/10 transition-colors uppercase"
-          >
-            Enter
+    <div className="min-h-dvh bg-background text-foreground">
+      <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
+        <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-2 px-4 sm:gap-x-6 sm:px-8 md:grid-cols-[1fr_auto_1fr]">
+          <Link to="/" className="col-start-1 row-start-1 flex min-h-14 w-fit items-center gap-2 font-display text-xs font-semibold tracking-wide text-foreground">
+            <img src={logoColor} alt="" className="size-7 shrink-0" />
+            Morneven
+          </Link>
+          <nav aria-label="On this page" className="col-span-2 row-start-2 flex flex-wrap gap-x-4 border-t border-border/70 sm:gap-x-6 md:col-span-1 md:col-start-2 md:row-start-1 md:border-t-0">
+            {sections.map(({ href, label }) => (
+              <a key={href} href={href} className="inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground hover:text-primary">
+                {label}
+              </a>
+            ))}
+          </nav>
+          <Link to={archivePath} className={buttonVariants({ variant: "outline", className: "col-start-2 row-start-1 justify-self-end md:col-start-3" })}>
+            {isAuthenticated ? "Open archive" : "Sign in"}
           </Link>
         </div>
-      </nav>
+      </header>
 
-      <div className="fixed top-14 inset-x-0 z-40 border-b border-border/70 bg-background/65 backdrop-blur-sm md:hidden">
-        <div className="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4 py-2">
-          {[
-            { href: "#about", label: "About" },
-            { href: "#features", label: "Features" },
-            { href: "#technologies", label: "Technologies" },
-            { href: "#community", label: "Community" },
-          ].map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className="shrink-0 rounded-sm border border-border px-3 py-1.5 text-[11px] font-heading tracking-[0.12em] text-foreground/85 uppercase transition-colors hover:border-primary/40 hover:text-primary"
-            >
-              {item.label}
-            </a>
-          ))}
-        </div>
-      </div>
-
-      {/* ───── HERO ───── */}
-      <section className="relative flex min-h-[calc(100svh-6.25rem)] flex-col items-center justify-start pt-24 pb-12 md:min-h-screen md:justify-center md:pt-14 md:pb-0">
-        {/* Scan line */}
-        <div className="absolute inset-0 pointer-events-none overflow-hidden">
-          <div className="w-full h-px bg-primary/10 animate-scan-line" />
-        </div>
-
-        <motion.div
-          initial="hidden"
-          animate="visible"
-          className="relative z-10 space-y-4 px-6 py-2 text-center md:space-y-8 md:py-12"
-        >
-          {/* Grid decoration */}
-          <div className="pointer-events-none absolute inset-0">
-            <div className="absolute top-0 left-1/2 w-[300%] -translate-x-1/2 mecha-line opacity-60" />
-            <div className="absolute bottom-0 left-1/2 w-[300%] -translate-x-1/2 mecha-line opacity-60" />
-            <div className="absolute top-1/2 -left-[40%] h-[200%] -translate-y-1/2 w-px bg-gradient-to-b from-transparent via-primary/20 to-transparent" />
-            <div className="absolute top-1/2 -right-[40%] h-[200%] -translate-y-1/2 w-px bg-gradient-to-b from-transparent via-primary/20 to-transparent" />
+      <main>
+        <section className="border-b border-border bg-[radial-gradient(ellipse_at_top_right,hsl(var(--primary)/0.10),transparent_65%)]">
+          <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 sm:px-8 sm:py-16 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] md:py-24">
+            <div className="min-w-0">
+              <h1 className="font-display text-[clamp(1.75rem,8.5vw,2.8rem)] font-bold uppercase leading-tight tracking-[0.06em] text-primary sm:text-5xl md:text-[clamp(2.25rem,4.8vw,4rem)]">
+                Morneven
+                <span className="mt-1 block text-[0.55em] font-medium tracking-[0.14em] text-foreground">Institute</span>
+              </h1>
+              <p className="mt-5 max-w-[42ch] text-base leading-relaxed text-muted-foreground sm:text-lg">
+                A sci-fi fantasy archive about the people, research, and history of Gemora.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Link to={archivePath} className={buttonVariants({ size: "lg", className: "px-5" })}>
+                  Enter archive <ArrowRight aria-hidden />
+                </Link>
+                <a href="#features" className={buttonVariants({ size: "lg", variant: "outline", className: "px-5" })}>Browse topics</a>
+              </div>
+            </div>
+            <div aria-hidden="true" className="order-first w-fit md:order-last md:justify-self-center">
+              <div className="grid aspect-square w-24 place-items-center rounded-xl border border-primary/20 bg-card/60 sm:w-32 md:w-[clamp(12rem,27vw,21rem)] md:rounded-[2rem]">
+                <img src={logoColor} alt="" className="w-3/4 object-contain drop-shadow-lg" />
+              </div>
+            </div>
           </div>
+        </section>
 
-          <motion.img
-            src={logoColor}
-            alt="Morneven Institute Logo"
-            className="h-20 w-20 md:h-32 md:w-32 mx-auto drop-shadow-lg"
-            variants={fadeUp}
-            custom={0}
-          />
-
-          <motion.div className="space-y-2" variants={fadeUp} custom={1}>
-            <h1 className="font-display text-[2.8rem] md:text-6xl lg:text-7xl font-bold tracking-[0.15em] text-primary">
-              MORNEVEN
-            </h1>
-            <p className="font-heading text-lg md:text-xl tracking-[0.3em] text-muted-foreground uppercase">
-              Institute
-            </p>
-          </motion.div>
-
-          <motion.div className="mecha-line w-48 mx-auto" variants={fadeUp} custom={2} />
-
-          <motion.div variants={fadeUp} custom={3} className="relative z-20 flex flex-col gap-3 justify-center sm:flex-row sm:gap-4">
-            <Link
-              to="/auth"
-              className="inline-flex items-center justify-center gap-2 hud-border px-8 py-3 bg-primary hover:bg-primary/90 transition-colors font-display text-xs tracking-[0.25em] text-primary-foreground uppercase glow-primary"
-            >
-              Enter the Archive
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-            <a
-              href="#about"
-              className="inline-flex items-center justify-center gap-2 px-8 py-3 border border-border/90 hover:border-primary/40 transition-colors font-display text-xs tracking-[0.22em] text-foreground/90 uppercase bg-card/85 backdrop-blur-sm"
-            >
-              Learn More
-            </a>
-          </motion.div>
-
-          <motion.div variants={fadeUp} custom={4} className="space-y-4 max-w-md mx-auto">
-            <p className="font-body text-sm text-foreground/90 leading-7">
-              An interspecies research institute led by the Jewerlians, in collaboration with Humans and Demi-humans.
-              Dedicated to developing technology for peace and uncovering the ancient history of Gemora.
-            </p>
-          </motion.div>
-        </motion.div>
-
-        {/* Scroll indicator */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1.5 }}
-          className="absolute bottom-8 z-10"
-        >
-          <div className="w-px h-12 bg-gradient-to-b from-primary/40 to-transparent mx-auto animate-pulse" />
-        </motion.div>
-      </section>
-
-      {/* ───── ABOUT ───── */}
-      <section id="about" className="relative py-24 px-6">
-        <div className="max-w-4xl mx-auto">
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.3 }}
-            className="grid md:grid-cols-2 gap-12 items-center"
-          >
-            <motion.div variants={fadeUp} custom={0} className="space-y-6">
-              <div>
-                <p className="font-display text-[10px] tracking-[0.4em] text-accent-orange uppercase mb-2">About the Institute</p>
-                <h2 className="font-display text-2xl md:text-3xl tracking-[0.1em] text-primary">
-                  BRIDGING WORLDS
-                </h2>
-                <div className="mecha-line w-24 mt-3" />
-              </div>
-              <p className="font-body text-sm text-muted-foreground leading-relaxed text-justify">
-                Founded in the aftermath of the Great Convergence, the Morneven Institute serves as Gemora's
-                foremost center for interspecies collaboration. Here, Jewerlian crystal-engineers work alongside
-                Human physicists and Demi-human bio-architects to push the boundaries of what's possible.
-              </p>
-              <p className="font-body text-sm text-muted-foreground leading-relaxed text-justify">
-                Our mission extends beyond mere research - we seek to preserve the forgotten histories buried
-                beneath Gemora's surface and build a future where all species can thrive together.
-              </p>
-            </motion.div>
-
-            <motion.div variants={fadeUp} custom={1} className="relative">
-              <div className="aspect-square rounded-lg border border-border bg-card/50 flex items-center justify-center overflow-hidden">
-                <img src={logoColor} alt="Morneven" className="h-40 w-40 opacity-60" />
-              </div>
-              {/* HUD corners */}
-              <div className="absolute -top-2 -left-2 w-6 h-6 border-l-2 border-t-2 border-primary/40" />
-              <div className="absolute -top-2 -right-2 w-6 h-6 border-r-2 border-t-2 border-primary/40" />
-              <div className="absolute -bottom-2 -left-2 w-6 h-6 border-l-2 border-b-2 border-primary/40" />
-              <div className="absolute -bottom-2 -right-2 w-6 h-6 border-r-2 border-b-2 border-primary/40" />
-            </motion.div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* ───── FEATURES ───── */}
-      <section id="features" className="relative py-24 px-6 border-t border-border">
-        <div className="max-w-5xl mx-auto">
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.2 }}
-            className="space-y-16"
-          >
-            <motion.div variants={fadeUp} custom={0} className="text-center space-y-3">
-              <p className="font-display text-[10px] tracking-[0.4em] text-accent-orange uppercase">What Awaits</p>
-              <h2 className="font-display text-2xl md:text-3xl tracking-[0.1em] text-primary">
-                EXPLORE THE ARCHIVE
-              </h2>
-              <div className="mecha-line w-32 mx-auto mt-3" />
-            </motion.div>
-
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {features.map((f, i) => (
-                <motion.div
-                  key={f.title}
-                  variants={fadeUp}
-                  custom={i + 1}
-                  className="group p-6 rounded-lg border border-border bg-card/40 hover:bg-card/80 hover:border-primary/30 transition-all duration-300 space-y-4"
-                >
-                  <div className="h-10 w-10 rounded-md bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
-                    <f.icon className="h-5 w-5 text-primary" />
+        <div className="mx-auto max-w-6xl px-4 sm:px-8">
+          <section id="features" className="scroll-mt-32 py-10 sm:py-14 md:scroll-mt-20">
+            <h2 className="mb-5 font-display text-xl font-semibold sm:text-2xl">Explore the archive</h2>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {archiveLinks.map(({ to, icon: Icon, title, description }) => (
+                <Link key={to} to={isAuthenticated ? to : "/auth"} state={{ topic: to }} className="group flex items-start gap-3 rounded-lg border border-border bg-card p-4 hover:border-primary/55">
+                  <Icon className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-semibold group-hover:text-primary">{title}</h3>
+                    <p className="mt-1 text-sm leading-5 text-muted-foreground">{description}</p>
                   </div>
-                  <h3 className="font-heading text-sm tracking-wide text-foreground">{f.title}</h3>
-                  <p className="font-body text-xs text-muted-foreground leading-relaxed text-justify">{f.desc}</p>
-                </motion.div>
+                  <ArrowRight className="mt-1 size-4 shrink-0 text-muted-foreground group-hover:text-primary" aria-hidden />
+                </Link>
               ))}
             </div>
-          </motion.div>
-        </div>
-      </section>
+          </section>
 
-      {/* ───── COMMUNITY / SOCIAL ───── */}
-      <section id="community" className="relative py-24 px-6 border-t border-border">
-        <div className="max-w-4xl mx-auto">
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.3 }}
-            className="space-y-12"
-          >
-            <motion.div variants={fadeUp} custom={0} className="text-center space-y-3">
-              <p className="font-display text-[10px] tracking-[0.4em] text-accent-orange uppercase">Stay Connected</p>
-              <h2 className="font-display text-2xl md:text-3xl tracking-[0.1em] text-primary">
-                JOIN THE COMMUNITY
-              </h2>
-              <div className="mecha-line w-32 mx-auto mt-3" />
-              <p className="font-body text-sm text-muted-foreground max-w-md mx-auto">
-                Follow the development of Morneven Institute across platforms. Get updates, behind-the-scenes content, and connect with fellow explorers.
-              </p>
-            </motion.div>
+          <section id="about" className="scroll-mt-32 border-t border-border py-10 sm:py-14 md:scroll-mt-20">
+            <h2 className="mb-4 font-display text-xl font-semibold sm:text-2xl">About the institute</h2>
+            <p className="max-w-[66ch] leading-relaxed text-muted-foreground">
+              Founded after the Great Convergence, the institute is led by Jewerlians. They work
+              with Humans and Demi-humans to develop technology for peace and study Gemora’s ancient history.
+            </p>
+          </section>
 
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {socialLinks.map((s, i) => {
-                const isReady = Boolean(s.url);
-                const cardClass = isReady
-                  ? "group flex items-center gap-3 p-4 rounded-lg border border-border hover:border-primary/30 bg-card/30 hover:bg-card/60 transition-all duration-300"
-                  : "flex items-center gap-3 p-4 rounded-lg border border-border/70 bg-card/20 opacity-80";
-
-                return isReady ? (
-                  <motion.a
-                    key={s.name}
-                    href={s.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    variants={fadeUp}
-                    custom={i + 1}
-                    className={cardClass}
-                  >
-                    <div className="flex-1 min-w-0">
-                      <p className="font-heading text-sm text-foreground">{s.name}</p>
-                      <p className="font-body text-xs text-muted-foreground truncate">{s.label}</p>
+          <section id="technologies" className="scroll-mt-32 border-t border-border py-10 sm:py-14 md:scroll-mt-20">
+            <h2 className="mb-5 font-display text-xl font-semibold sm:text-2xl">Software</h2>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {software.map(({ name, logo, platform, description }) => (
+                <article key={name} className="rounded-lg border border-border bg-card p-5">
+                  <div className="flex items-center gap-3">
+                    <img src={logo} alt="" className="size-10 shrink-0" loading="lazy" />
+                    <div>
+                      <h3 className="font-display text-base font-semibold">{name}</h3>
+                      <p className="text-sm text-muted-foreground">{platform}</p>
                     </div>
-                    <ExternalLink className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-colors flex-shrink-0" />
-                  </motion.a>
-                ) : (
-                  <motion.div
-                    key={s.name}
-                    variants={fadeUp}
-                    custom={i + 1}
-                    className={cardClass}
-                    aria-disabled="true"
-                  >
-                    <div className="flex-1 min-w-0">
-                      <p className="font-heading text-sm text-foreground">{s.name}</p>
-                      <p className="font-body text-xs text-muted-foreground truncate">{s.label}</p>
+                  </div>
+                  <p className="mt-4 text-sm leading-6 text-muted-foreground">{description}</p>
+                  {name === "KRON" && (
+                    <div className="mt-3 flex flex-wrap gap-x-4">
+                      <Link to="/privacy" className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4">Privacy policy</Link>
+                      <Link to="/terms" className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4">Terms of service</Link>
                     </div>
-                    <span className="rounded-sm border border-border/70 px-2 py-1 text-[10px] font-heading tracking-wider text-muted-foreground uppercase">
-                      Soon
-                    </span>
-                  </motion.div>
-                );
-              })}
+                  )}
+                </article>
+              ))}
             </div>
-          </motion.div>
+          </section>
         </div>
-      </section>
+      </main>
 
-      {/* ───── TECHNOLOGIES ───── */}
-      <section id="technologies" className="relative py-24 px-6 border-t border-border">
-        <div className="max-w-5xl mx-auto">
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.2 }}
-            className="space-y-16"
-          >
-            <motion.div variants={fadeUp} custom={0} className="text-center space-y-3">
-              <p className="font-display text-[10px] tracking-[0.4em] text-accent-orange uppercase">Powered By</p>
-              <h2 className="font-display text-2xl md:text-3xl tracking-[0.1em] text-primary">
-                TECHNOLOGIES
-              </h2>
-              <div className="mecha-line w-32 mx-auto mt-3" />
-              <p className="font-body text-sm text-muted-foreground max-w-md mx-auto">
-                Applications and software developed by Morneven Institute.
-              </p>
-            </motion.div>
-
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {/* OMNI */}
-              <motion.div
-                variants={fadeUp}
-                custom={1}
-                className="group p-8 rounded-lg border border-border bg-card/40 hover:bg-card/80 hover:border-primary/30 transition-all duration-300 space-y-5"
-              >
-                <div className="flex items-center gap-4">
-                  <img src={omniLogo} alt="OMNI Logo" className="h-14 w-14 drop-shadow-md" />
-                  <div>
-                    <h3 className="font-display text-lg tracking-[0.1em] text-primary">OMNI</h3>
-                    <p className="font-heading text-xs tracking-wider text-muted-foreground uppercase">Software</p>
-                  </div>
-                </div>
-                <p className="font-body text-sm text-foreground/85 leading-relaxed">
-                  Desktop application for Windows 11 designed for image and video restoration and reconstruction using AI technology. Supports upscaling, inpainting, and optical flow propagation for optimal visual quality.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {["AI Restoration", "Windows 11", "Offline-First", "Modular"].map((tag) => (
-                    <span key={tag} className="rounded-sm border border-border/70 px-2.5 py-1 text-[10px] font-heading tracking-wider text-muted-foreground uppercase">
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              </motion.div>
-
-              {/* KRON */}
-              <motion.div
-                variants={fadeUp}
-                custom={2}
-                className="group p-8 rounded-lg border border-border bg-card/40 hover:bg-card/80 hover:border-primary/30 transition-all duration-300 space-y-5"
-              >
-                <div className="flex items-center gap-4">
-                  <img src={kronLogo} alt="KRON Logo" className="h-14 w-14 drop-shadow-md" />
-                  <div>
-                    <h3 className="font-display text-lg tracking-[0.1em] text-primary">KRON</h3>
-                    <p className="font-heading text-xs tracking-wider text-muted-foreground uppercase">Application</p>
-                  </div>
-                </div>
-                <p className="font-body text-sm text-foreground/85 leading-relaxed">
-                  Personal financial tracking application for Android that works entirely offline. Data is encrypted on-device, no server, no cloud account required. Every transaction leaves a trace.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {["Local-First", "Android", "Encrypted", "Google Drive"].map((tag) => (
-                    <span key={tag} className="rounded-sm border border-border/70 px-2.5 py-1 text-[10px] font-heading tracking-wider text-muted-foreground uppercase">
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-                <div className="flex gap-3 pt-2">
-                  <Link to="/privacy" className="font-body text-xs text-muted-foreground hover:text-primary transition-colors underline underline-offset-4">Privacy Policy</Link>
-                  <Link to="/terms" className="font-body text-xs text-muted-foreground hover:text-primary transition-colors underline underline-offset-4">Terms of Service</Link>
-                </div>
-              </motion.div>
-
-              {/* WAVE */}
-              <motion.div
-                variants={fadeUp}
-                custom={3}
-                className="group p-8 rounded-lg border border-border bg-card/40 hover:bg-card/80 hover:border-primary/30 transition-all duration-300 space-y-5"
-              >
-                <div className="flex items-center gap-4">
-                  <img src={waveLogo} alt="WAVE Logo" className="h-14 w-14 drop-shadow-md" />
-                  <div>
-                    <h3 className="font-display text-lg tracking-[0.1em] text-primary">WAVE</h3>
-                    <p className="font-heading text-xs tracking-wider text-muted-foreground uppercase">Software</p>
-                  </div>
-                </div>
-                <p className="font-body text-sm text-foreground/85 leading-relaxed">
-                  Desktop soundboard application for Windows inspired by Discord, designed for real-time audio playback without limits. Features global hotkeys, sound wheel overlay, audio trimming, and direct virtual audio routing.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {["Soundboard", "Windows", "Low Latency", "Discord", "Overlay"].map((tag) => (
-                    <span key={tag} className="rounded-sm border border-border/70 px-2.5 py-1 text-[10px] font-heading tracking-wider text-muted-foreground uppercase">
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              </motion.div>
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* ───── FOOTER ───── */}
-      <footer className="border-t border-border py-12 px-6">
-        <div className="max-w-5xl mx-auto">
-          <div className="grid sm:grid-cols-3 gap-8">
-            {/* Brand */}
-            <div className="space-y-4">
-              <div className="flex items-center gap-2">
-                <img src={logoColor} alt="Morneven" className="h-6 w-6" />
-                <span className="font-display text-xs tracking-[0.2em] text-primary uppercase">Morneven Institute</span>
-              </div>
-              <p className="font-body text-xs text-muted-foreground leading-relaxed">
-                Science · Fantasy · Creation
-              </p>
-            </div>
-
-            {/* Quick links */}
-            <div className="space-y-3">
-              <p className="font-heading text-xs tracking-wider text-foreground uppercase">Quick Links</p>
-              <div className="flex flex-col gap-2">
-                <a href="#about" className="font-body text-xs text-muted-foreground hover:text-primary transition-colors">About</a>
-                <a href="#features" className="font-body text-xs text-muted-foreground hover:text-primary transition-colors">Features</a>
-                <a href="#technologies" className="font-body text-xs text-muted-foreground hover:text-primary transition-colors">Technologies</a>
-                <a href="#community" className="font-body text-xs text-muted-foreground hover:text-primary transition-colors">Community</a>
-                <Link to="/auth" className="font-body text-xs text-muted-foreground hover:text-primary transition-colors">Enter Archive</Link>
-              </div>
-            </div>
-
-            {/* Info */}
-            <div className="space-y-3">
-              <p className="font-heading text-xs tracking-wider text-foreground uppercase">Project</p>
-              <div className="flex flex-col gap-2">
-                <p className="font-body text-xs text-muted-foreground">An original Sci-Fi Fantasy IP</p>
-                <p className="font-body text-xs text-muted-foreground">All content is fictional</p>
-                <p className="font-body text-xs text-muted-foreground">© 2026 Morneven Institute</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mecha-line mt-8 mb-4" />
-          <p className="text-center font-display text-[10px] tracking-[0.3em] text-muted-foreground/40 uppercase">
-            Powered by Imagination
-          </p>
-        </div>
+      <footer className="border-t border-border">
+        <p className="mx-auto max-w-6xl px-4 py-6 text-sm text-muted-foreground sm:px-8">© 2026 Morneven Institute</p>
       </footer>
     </div>
   );

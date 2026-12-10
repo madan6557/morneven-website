@@ -50,7 +50,7 @@ export const defaultSettings: CommandCenterSettings = {
   showTechnology: true,
   showGallery: true,
   showQuickActions: true,
-  welcomeMessage: "Here's your operational overview.",
+  welcomeMessage: "",
   itemLimits: {
     projects: 5,
     news: 6,

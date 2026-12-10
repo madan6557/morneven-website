@@ -57,30 +57,47 @@ export function TurnstileWidget({ onToken, resetKey = 0 }: Props) {
 
   useEffect(() => {
     if (!TURNSTILE_SITE_KEY) return;
+    const container = containerRef.current;
+    if (!container) return;
+
     let active = true;
+    let observer: ResizeObserver | undefined;
 
     void ensureTurnstileScript().then(() => {
-      if (!active || !containerRef.current || !window.turnstile) return;
-      if (widgetIdRef.current) {
-        try {
-          window.turnstile.remove(widgetIdRef.current);
-        } catch {
-          // ignore
+      const turnstile = window.turnstile;
+      if (!active || !turnstile) return;
+      let size: "compact" | "flexible" | undefined;
+
+      const renderWidget = () => {
+        const width = container.clientWidth;
+        if (!width) return;
+        // The flexible widget requires at least 300px of content width.
+        const nextSize = width < 300 ? "compact" : "flexible";
+        if (size === nextSize) return;
+        if (widgetIdRef.current !== null) {
+          turnstile.remove(widgetIdRef.current);
+          onTokenRef.current("");
         }
-      }
-      widgetIdRef.current = window.turnstile.render(containerRef.current, {
-        sitekey: TURNSTILE_SITE_KEY,
-        theme: "dark",
-        size: "flexible",
-        callback: (token) => onTokenRef.current(token),
-        "expired-callback": () => onTokenRef.current(""),
-        "error-callback": () => onTokenRef.current(""),
-      });
+        size = nextSize;
+        widgetIdRef.current = turnstile.render(container, {
+          sitekey: TURNSTILE_SITE_KEY,
+          theme: "dark",
+          size,
+          callback: (token) => onTokenRef.current(token),
+          "expired-callback": () => onTokenRef.current(""),
+          "error-callback": () => onTokenRef.current(""),
+        });
+      };
+
+      renderWidget();
+      observer = new ResizeObserver(renderWidget);
+      observer.observe(container);
     });
 
     return () => {
       active = false;
-      if (widgetIdRef.current && window.turnstile) {
+      observer?.disconnect();
+      if (widgetIdRef.current !== null && window.turnstile) {
         try {
           window.turnstile.remove(widgetIdRef.current);
         } catch {
@@ -94,7 +111,7 @@ export function TurnstileWidget({ onToken, resetKey = 0 }: Props) {
   useEffect(() => {
     if (!TURNSTILE_SITE_KEY || resetKey === 0) return;
     onTokenRef.current("");
-    if (widgetIdRef.current && window.turnstile) {
+    if (widgetIdRef.current !== null && window.turnstile) {
       try {
         window.turnstile.reset(widgetIdRef.current);
       } catch {

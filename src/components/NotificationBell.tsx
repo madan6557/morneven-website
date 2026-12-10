@@ -99,20 +99,20 @@ export default function NotificationBell() {
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0 max-h-[28rem] overflow-hidden flex flex-col">
+      <PopoverContent align="end" collisionPadding={8} className="w-80 max-w-[calc(100vw-1rem)] p-0 max-h-[min(28rem,var(--radix-popover-content-available-height))] overflow-hidden flex flex-col">
         <div className="flex items-center justify-between px-3 py-2 border-b border-border">
           <p className="font-heading text-xs tracking-wider uppercase text-foreground">Notifications</p>
           <div className="flex items-center gap-1">
             <button
               onClick={() => markAllRead(username)}
-              className="p-1 text-muted-foreground hover:text-foreground transition-colors"
+              className="grid size-10 place-items-center rounded text-muted-foreground hover:text-foreground transition-colors"
               title="Mark all read"
             >
               <Check className="h-3.5 w-3.5" />
             </button>
             <button
               onClick={() => clearAll(username)}
-              className="p-1 text-muted-foreground hover:text-destructive transition-colors"
+              className="grid size-10 place-items-center rounded text-muted-foreground hover:text-destructive transition-colors"
               title="Clear all"
             >
               <Trash2 className="h-3.5 w-3.5" />

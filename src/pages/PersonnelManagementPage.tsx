@@ -23,6 +23,7 @@ import {
 import type { PersonnelUser } from "@/types";
 import { personnelLevelBadgeStyle, personnelTrackBadgeStyle } from "@/lib/personnelTone";
 import { useToast } from "@/hooks/use-toast";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { showValidation } from "@/components/ui/validation-dialog";
 import { TrackEmblem } from "@/components/TrackEmblem";
 
@@ -663,7 +664,7 @@ export default function PersonnelManagementPage() {
         {/* Authority banner */}
         <div className="hud-border bg-card p-4 md:p-5 flex flex-wrap items-center gap-3">
           <ShieldCheck className="h-5 w-5 text-destructive flex-shrink-0" />
-          <div className="flex-1 min-w-[220px]">
+          <div className="flex-1 min-w-[min(100%,220px)]">
             <p className="font-heading text-sm tracking-wider text-foreground uppercase">
               {username} · L{personnelLevel} Full Authority
             </p>
@@ -800,7 +801,7 @@ export default function PersonnelManagementPage() {
         {/* Filters */}
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="relative flex-1 min-w-[220px]">
+            <div className="relative flex-1 min-w-[min(100%,220px)]">
               <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <input
                 value={filter}
@@ -946,7 +947,7 @@ export default function PersonnelManagementPage() {
         )}
 
         {/* Table - desktop */}
-        <div className="hidden lg:block hud-border bg-card overflow-hidden">
+        <div className="hidden lg:block hud-border bg-card overflow-x-auto">
           <table className="w-full text-sm font-body">
             <thead>
               <tr className="border-b border-border bg-muted/40">
@@ -1403,20 +1404,21 @@ export default function PersonnelManagementPage() {
         </div>
       </div>
       {moderationDraft && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-sm border border-border bg-card p-4 shadow-xl">
-            <div className="space-y-1">
-              <h2 className="font-heading text-sm tracking-[0.12em] text-foreground uppercase">
+        <Dialog open onOpenChange={(open) => { if (!open) setModerationDraft(null); }}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>
                 {moderationDraft.nextStatus === "suspended" ? "Suspend account" : "Ban account"}
-              </h2>
-              <p className="text-xs text-muted-foreground">
+              </DialogTitle>
+              <DialogDescription>
                 {moderationDraft.person.username} will be restricted {describeRestrictionDuration(moderationDraft.durationMode, moderationDraft.durationAmount)}.
-              </p>
-            </div>
-            <div className="mt-4 grid gap-3">
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-3">
               <div className="space-y-2">
-                <label className="text-xs font-heading tracking-[0.12em] text-muted-foreground uppercase">Duration</label>
+                <label htmlFor="moderation-durationMode" className="text-xs font-heading tracking-[0.12em] text-muted-foreground uppercase">Duration</label>
                 <select
+                  id="moderation-durationMode"
                   value={moderationDraft.durationMode}
                   onChange={(event) =>
                     setModerationDraft((current) =>
@@ -1432,12 +1434,13 @@ export default function PersonnelManagementPage() {
               </div>
               {moderationDraft.durationMode !== "manual" && (
                 <div className="space-y-2">
-                  <label className="text-xs font-heading tracking-[0.12em] text-muted-foreground uppercase">Amount</label>
+                  <label htmlFor="moderation-durationAmount" className="text-xs font-heading tracking-[0.12em] text-muted-foreground uppercase">Amount</label>
                   <input
                     type="number"
                     min={1}
                     max={3650}
-                    value={moderationDraft.durationAmount}
+                    id="moderation-durationAmount"
+                  value={moderationDraft.durationAmount}
                     onChange={(event) =>
                       setModerationDraft((current) =>
                         current
@@ -1450,8 +1453,9 @@ export default function PersonnelManagementPage() {
                 </div>
               )}
               <div className="space-y-2">
-                <label className="text-xs font-heading tracking-[0.12em] text-muted-foreground uppercase">Reason</label>
+                <label htmlFor="moderation-reason" className="text-xs font-heading tracking-[0.12em] text-muted-foreground uppercase">Reason</label>
                 <textarea
+                  id="moderation-reason"
                   value={moderationDraft.reason}
                   onChange={(event) =>
                     setModerationDraft((current) => (current ? { ...current, reason: event.target.value } : current))
@@ -1461,7 +1465,7 @@ export default function PersonnelManagementPage() {
                 />
               </div>
             </div>
-            <div className="mt-4 flex justify-end gap-2">
+            <DialogFooter>
               <button
                 type="button"
                 onClick={() => setModerationDraft(null)}
@@ -1485,11 +1489,11 @@ export default function PersonnelManagementPage() {
                 className="inline-flex items-center gap-2 rounded-sm bg-primary px-3 py-2 text-[10px] font-display tracking-wider text-primary-foreground disabled:cursor-wait disabled:opacity-60"
               >
                 {busyAction === `${moderationDraft.nextStatus}-${moderationDraft.person.id}` && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                APPLY
+                Review action
               </button>
-            </div>
-          </div>
-        </div>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

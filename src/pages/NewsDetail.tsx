@@ -57,7 +57,7 @@ export default function NewsDetail() {
   return (
     <div className="space-y-0">
       <div
-        className="relative h-48 md:h-64 overflow-hidden flex items-end"
+        className="relative min-h-48 md:min-h-64 overflow-hidden flex items-end"
         style={
           resolvedHeaderImage
             ? { backgroundImage: `url(${resolvedHeaderImage})`, backgroundSize: "cover", backgroundPosition: "center" }
@@ -65,7 +65,7 @@ export default function NewsDetail() {
         }
       >
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/60 to-transparent z-10" />
-        <div className="relative z-20 p-6 md:p-8 w-full">
+        <div className="relative z-20 min-w-0 [overflow-wrap:anywhere] p-4 sm:p-6 md:p-8 w-full">
           <Link
             to="/home"
             className="inline-flex items-center gap-1 text-xs font-heading text-muted-foreground hover:text-foreground transition-colors mb-3"
@@ -79,12 +79,12 @@ export default function NewsDetail() {
         </div>
       </div>
 
-      <div className="p-6 md:p-8 space-y-6 max-w-3xl">
+      <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 md:p-8 space-y-6 max-w-3xl">
         <div className="mecha-line" />
         {item.body ? (
           <div className="space-y-4">
             {item.body.split("\n\n").map((p, i) => (
-              <p key={i} className="text-sm font-body text-foreground/85 leading-relaxed text-justify whitespace-pre-line">
+              <p key={i} className="text-sm font-body text-foreground/85 leading-relaxed whitespace-pre-line">
                 {p}
               </p>
             ))}
@@ -116,7 +116,7 @@ export default function NewsDetail() {
                   )}
                   {(a.type === "image" || a.type === "video") && a.caption && (
                     <div className="p-3">
-                      <p className="text-xs font-body text-muted-foreground text-justify">{a.caption}</p>
+                      <p className="text-xs font-body text-muted-foreground">{a.caption}</p>
                     </div>
                   )}
                 </div>

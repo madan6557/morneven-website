@@ -198,7 +198,7 @@ export default function CreatureDetail() {
 
   return (
     <div className="space-y-0" style={{ "--creature-accent": accent } as React.CSSProperties}>
-      <div className="relative h-72 md:h-96 overflow-hidden flex items-end" style={resolvedHeaderImage ? { backgroundImage: `url(${resolvedHeaderImage})`, backgroundSize: "cover", backgroundPosition: "center" } : { backgroundColor: "var(--color-muted)" }}>
+      <div className="relative min-h-72 md:min-h-96 overflow-hidden flex items-end" style={resolvedHeaderImage ? { backgroundImage: `url(${resolvedHeaderImage})`, backgroundSize: "cover", backgroundPosition: "center" } : { backgroundColor: "var(--color-muted)" }}>
         <div className="absolute inset-0" style={{ background: `linear-gradient(135deg, ${accentMuted(accent)} 0%, transparent 62%)` }} />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/50 to-transparent z-10" />
         <div className="absolute top-0 left-0 right-0 h-1" style={{ backgroundColor: accent }} />
@@ -207,7 +207,7 @@ export default function CreatureDetail() {
             <span className="font-display text-8xl opacity-5 tracking-[0.3em]" style={{ color: accentReadable }}>{creature.name.split(" ")[0].toUpperCase()}</span>
           </div>
         )}
-        <div className="relative z-20 p-6 md:p-8 w-full">
+        <div className="relative z-20 min-w-0 [overflow-wrap:anywhere] p-4 sm:p-6 md:p-8 w-full">
           <Link to="/lore" className="inline-flex items-center gap-1 text-xs font-heading text-muted-foreground hover:text-foreground transition-colors mb-3">
             <ArrowLeft className="h-3 w-3" /> BACK TO LORE
           </Link>
@@ -225,7 +225,7 @@ export default function CreatureDetail() {
         </div>
       </div>
 
-      <div className="p-6 md:p-8 space-y-8">
+      <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 md:p-8 space-y-8">
         <div className="h-px w-full" style={{ background: `linear-gradient(to right, transparent, ${accentSoftBorder}, transparent)` }} />
 
         {/* Quick-read stat strip */}
@@ -426,7 +426,7 @@ export default function CreatureDetail() {
               <TabsContent value="overview" className="mt-6 space-y-4">
                 <div className="space-y-4">
                   <h2 className="font-heading text-lg tracking-wider text-foreground uppercase border-b pb-2" style={{ borderColor: `${accent}30` }}>Field Brief</h2>
-                  <p className="text-sm font-body text-foreground/90 text-justify hyphens-auto italic border-l-2 pl-4" style={{ borderColor: accentReadable }}>
+                  <p className="text-sm font-body text-foreground/90 hyphens-auto italic border-l-2 pl-4" style={{ borderColor: accentReadable }}>
                     {creature.shortDesc}
                   </p>
                 </div>
@@ -436,7 +436,7 @@ export default function CreatureDetail() {
               <TabsContent value="background" className="mt-6 space-y-6">
                 <div className="space-y-4">
                   <h2 className="font-heading text-lg tracking-wider text-foreground uppercase border-b pb-2" style={{ borderColor: `${accent}30` }}>Background</h2>
-                  <RedactedBlock fullDesc={creature.fullDesc} paragraphClass="text-sm font-body text-foreground/80 leading-relaxed text-justify hyphens-auto" />
+                  <RedactedBlock fullDesc={creature.fullDesc} paragraphClass="text-sm font-body text-foreground/80 leading-relaxed hyphens-auto" />
                 </div>
               </TabsContent>
 
@@ -453,7 +453,7 @@ export default function CreatureDetail() {
                       </div>
                     </div>
                   </div>
-                  <p className="text-sm font-body text-foreground/70 leading-relaxed text-justify hyphens-auto">
+                  <p className="text-sm font-body text-foreground/70 leading-relaxed hyphens-auto">
                     Field teams operating within this range must observe <span className="text-foreground font-semibold">{dangerLabel[creature.dangerLevel]}</span> engagement doctrine.
                     {doctrine && <> Morneven standing protocol for {creature.classification}-class entities is <span className="text-foreground font-semibold">{doctrine.protocol}</span>.</>}
                   </p>
@@ -479,7 +479,7 @@ export default function CreatureDetail() {
                         </span>
                         <span className="text-[10px] font-display tracking-wider text-muted-foreground uppercase">Protocol / {doctrine.protocol}</span>
                       </div>
-                      <p className="text-sm font-body text-foreground/80 leading-relaxed text-justify hyphens-auto">{doctrine.summary}</p>
+                      <p className="text-sm font-body text-foreground/80 leading-relaxed hyphens-auto">{doctrine.summary}</p>
                       <Link
                         to={`/lore/other/${GEC_LORE_ID}`}
                         className="inline-flex items-center gap-1.5 text-xs font-heading tracking-wider uppercase text-muted-foreground hover:text-foreground transition-colors pt-1"
@@ -544,7 +544,7 @@ function FieldNoteList({ title, items, accent }: { title: string; items: LoreFie
             <h3 className="font-heading text-sm tracking-wider text-foreground uppercase">{item.title}</h3>
             {item.date && <span className="text-[10px] font-display tracking-wider text-muted-foreground">{item.date}</span>}
           </div>
-          <p className="text-sm font-body text-foreground/80 leading-relaxed text-justify hyphens-auto whitespace-pre-line">{item.body}</p>
+          <p className="text-sm font-body text-foreground/80 leading-relaxed hyphens-auto whitespace-pre-line">{item.body}</p>
         </div>
       ))}
     </div>

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, ExternalLink, FileText, Image as ImageIcon, Play } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Download, ExternalLink, FileText, Image as ImageIcon, Play } from "lucide-react";
 import type { DocItem } from "@/types";
 import { AuthenticatedImage } from "@/components/AuthenticatedImage";
 import { AuthenticatedVideo } from "@/components/AuthenticatedVideo";
@@ -33,7 +33,7 @@ function docFallbackName(doc: DocItem, index: number, itemLabel: string) {
 export default function DocumentationViewer({
   docs = [],
   title = "Documentation",
-  emptyText = "No documentation attached.",
+  emptyText,
   itemLabel = "content",
   accentColor,
   className,
@@ -55,17 +55,7 @@ export default function DocumentationViewer({
     () => (accentColor ? { borderColor: `${accentColor}30` } : undefined),
     [accentColor],
   );
-  const counts = useMemo(() => {
-    return sortedDocs.reduce(
-      (summary, doc) => {
-        summary[doc.type] += 1;
-        return summary;
-      },
-      { image: 0, video: 0, file: 0 } as Record<DocItem["type"], number>,
-    );
-  }, [sortedDocs]);
-
-  const openDoc = (index: number) => setActiveIndex(index);
+  const openerRef = useRef<HTMLButtonElement | null>(null);
   const closeDoc = () => setActiveIndex(null);
   const goPrevious = useCallback(
     () => setActiveIndex((current) => (current === null ? current : (current - 1 + sortedDocs.length) % sortedDocs.length)),
@@ -99,36 +89,10 @@ export default function DocumentationViewer({
         )}
       </div>
 
-      {hasDocs && (
-        <div className="flex flex-col gap-3 rounded-sm border border-border/70 bg-card/45 p-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm leading-6 text-muted-foreground">
-            Preview, inspect, and download attachments linked to {itemLabel}.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {counts.image > 0 && (
-              <span className="rounded-sm border border-border bg-background px-2.5 py-1 text-[10px] font-heading tracking-wider text-foreground uppercase">
-                {counts.image} image{counts.image === 1 ? "" : "s"}
-              </span>
-            )}
-            {counts.video > 0 && (
-              <span className="rounded-sm border border-border bg-background px-2.5 py-1 text-[10px] font-heading tracking-wider text-foreground uppercase">
-                {counts.video} video{counts.video === 1 ? "" : "s"}
-              </span>
-            )}
-            {counts.file > 0 && (
-              <span className="rounded-sm border border-border bg-background px-2.5 py-1 text-[10px] font-heading tracking-wider text-foreground uppercase">
-                {counts.file} file{counts.file === 1 ? "" : "s"}
-              </span>
-            )}
-          </div>
-        </div>
-      )}
-
       {!hasDocs ? (
         <ContentState
           kind="empty"
-          title="No documentation attached"
-          description={emptyText}
+          title={emptyText || "No documentation attached"}
           className="bg-card/55"
         />
       ) : (
@@ -143,7 +107,10 @@ export default function DocumentationViewer({
                   <button
                     key={`${doc.type}-${doc.url || doc.thumbnail || index}-${index}`}
                     type="button"
-                    onClick={() => openDoc(index)}
+                    onClick={(event) => {
+                      openerRef.current = event.currentTarget;
+                      setActiveIndex(index);
+                    }}
                     className="group overflow-hidden rounded-sm border border-border bg-background text-left transition-colors hover:border-primary/70 hover:bg-muted/40 focus:outline-none focus:ring-2 focus:ring-primary/45"
                     style={accentColor ? { borderColor: `${accentColor}24` } : undefined}
                   >
@@ -168,7 +135,7 @@ export default function DocumentationViewer({
                       <div className="flex items-center justify-between gap-3 pt-1">
                         <p className="text-[10px] font-heading tracking-wider text-muted-foreground uppercase">Open preview</p>
                         <span className="text-[10px] font-heading tracking-wider text-foreground/70 uppercase">
-                          {doc.date || (doc.type === "file" ? "Preview or download" : "Inspect asset")}
+                          {doc.date}
                         </span>
                       </div>
                     </div>
@@ -181,9 +148,15 @@ export default function DocumentationViewer({
       )}
 
       <Dialog open={activeDoc !== null} onOpenChange={(open) => { if (!open) closeDoc(); }}>
-        <DialogContent className="max-h-[92vh] w-[min(1120px,calc(100vw-24px))] max-w-none gap-0 overflow-hidden border-border bg-background p-0 sm:rounded-sm">
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            openerRef.current?.focus();
+          }}
+          className="max-h-[92dvh] w-[min(1120px,calc(100vw-24px))] max-w-none gap-0 overflow-y-auto border-border bg-background p-0 sm:rounded-sm sm:p-0"
+        >
           {activeDoc && activeIndex !== null && (
-            <div className="grid max-h-[92vh] grid-rows-[auto_minmax(0,1fr)_auto]">
+            <div className="min-w-0">
               <div className="border-b border-border bg-card px-4 py-3 pr-12">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0 space-y-1">
@@ -219,17 +192,17 @@ export default function DocumentationViewer({
               </div>
 
               <div className="relative min-h-0 bg-muted/35 p-3 md:p-5">
-                <div className="flex h-full min-h-[320px] items-center justify-center overflow-hidden rounded-sm border border-border bg-background">
+                <div className="flex min-h-[min(16rem,35dvh)] items-center justify-center overflow-hidden rounded-sm border border-border bg-background">
                   {canPreviewImage ? (
                     <AuthenticatedImage
                       src={activeFileUrl || activePreviewUrl}
                       alt={docFallbackName(activeDoc, activeIndex, itemLabel)}
-                      className="max-h-[70vh] w-full object-contain"
+                      className="max-h-[58dvh] w-full object-contain"
                     />
                   ) : canPreviewVideo ? (
                     <AuthenticatedVideo
                       src={activeFileUrl}
-                      className="aspect-video h-full max-h-[70vh] w-full"
+                      className="aspect-video h-full max-h-[58dvh] w-full"
                       title={docFallbackName(activeDoc, activeIndex, itemLabel)}
                     />
                   ) : (
@@ -245,76 +218,21 @@ export default function DocumentationViewer({
                       ) : (
                         <FileText className="h-12 w-12 text-muted-foreground" />
                       )}
-                      <div className="space-y-1">
-                        <p className="font-heading text-sm tracking-wider text-foreground uppercase">
-                          {activeDoc.type === "file" ? "File attachment" : "Document preview"}
-                        </p>
-                        <p className="max-w-md text-sm text-muted-foreground">
-                          {activeFileUrl
-                            ? "Open or download this file to inspect the full document."
-                            : "No attachment file has been uploaded for this document."}
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap justify-center gap-2">
-                        {activeFileUrl && (
-                          <>
-                            <Button
-                              type="button"
-                              onClick={() => void downloadAuthenticatedFile(activeFileUrl, docFallbackName(activeDoc, activeIndex, itemLabel))}
-                            >
-                              <Download className="h-4 w-4" /> Download
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              onClick={() => void openAuthenticatedFile(activeFileUrl)}
-                            >
-                              <ExternalLink className="h-4 w-4" /> Open
-                            </Button>
-                          </>
-                        )}
-                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {activeFileUrl ? "Preview unavailable for this file." : "No file attached."}
+                      </p>
                     </div>
                   )}
                 </div>
 
-                {sortedDocs.length > 1 && (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      onClick={goPrevious}
-                      className="absolute left-4 top-1/2 h-9 w-9 -translate-y-1/2 bg-background/90"
-                    >
-                      <ChevronLeft className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      onClick={goNext}
-                      className="absolute right-4 top-1/2 h-9 w-9 -translate-y-1/2 bg-background/90"
-                    >
-                      <ChevronRight className="h-4 w-4" />
-                    </Button>
-                  </>
-                )}
               </div>
 
-              <div className="flex items-center justify-between gap-3 border-t border-border bg-card px-4 py-3">
-                <p className="line-clamp-2 text-xs font-body text-muted-foreground text-justify">
-                  {activeDoc.caption || "No caption provided."}
-                </p>
-                <div className="flex shrink-0 items-center gap-2">
-                  <Button type="button" variant="outline" size="sm" onClick={goPrevious} disabled={sortedDocs.length < 2}>
-                    Previous
-                  </Button>
-                  <Button type="button" variant="outline" size="sm" onClick={goNext} disabled={sortedDocs.length < 2}>
-                    Next
-                  </Button>
+              {sortedDocs.length > 1 && (
+                <div className="flex flex-wrap justify-end gap-2 border-t border-border bg-card px-4 py-3">
+                  <Button type="button" variant="outline" size="sm" onClick={goPrevious}>Previous</Button>
+                  <Button type="button" variant="outline" size="sm" onClick={goNext}>Next</Button>
                 </div>
-              </div>
+              )}
             </div>
           )}
         </DialogContent>

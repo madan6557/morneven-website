@@ -32,6 +32,7 @@ export function ScheduleEditor({
   allowWeekly?: boolean;
   className?: string;
 }) {
+  const { schedule } = value;
   const setSchedule = (schedule: ScheduleSpec) => onChange({ ...value, schedule });
   const setType = (type: ScheduleSpec["type"]) => {
     const next = createDefaultScheduleInput(type);
@@ -49,12 +50,12 @@ export function ScheduleEditor({
           <span className="text-xs uppercase text-muted-foreground">Type</span>
           <select
             className={inputClass}
-            value={value.schedule.type}
+            value={schedule.type}
             disabled={disabled}
             onChange={(event) => setType(event.target.value as ScheduleSpec["type"])}
           >
             <option value="once">One-time</option>
-            <option value="relative">After N days</option>
+            <option value="relative">After a number of days</option>
             {allowWeekly && <option value="weekly">Weekly</option>}
           </select>
         </label>
@@ -70,23 +71,23 @@ export function ScheduleEditor({
         </label>
       </div>
 
-      {value.schedule.type === "once" && (
+      {schedule.type === "once" && (
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1.5">
             <span className="text-xs uppercase text-muted-foreground">Date</span>
             <input
               type="date"
               className={inputClass}
-              value={value.schedule.date}
+              value={schedule.date}
               disabled={disabled}
-              onChange={(event) => setSchedule({ ...value.schedule, date: event.target.value })}
+              onChange={(event) => setSchedule({ ...schedule, date: event.target.value })}
             />
           </label>
-          <TimeInput value={value.schedule.time} disabled={disabled} onChange={(time) => setSchedule({ ...value.schedule, time })} />
+          <TimeInput value={schedule.time} disabled={disabled} onChange={(time) => setSchedule({ ...schedule, time })} />
         </div>
       )}
 
-      {value.schedule.type === "relative" && (
+      {schedule.type === "relative" && (
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1.5">
             <span className="text-xs uppercase text-muted-foreground">Days</span>
@@ -95,27 +96,28 @@ export function ScheduleEditor({
               min={1}
               max={3650}
               className={inputClass}
-              value={value.schedule.days}
+              value={schedule.days}
               disabled={disabled}
               onChange={(event) => setSchedule({
-                ...value.schedule,
+                ...schedule,
                 days: Math.min(3650, Math.max(1, Number(event.target.value) || 1)),
                 anchorAt: undefined,
               })}
             />
           </label>
-          <TimeInput value={value.schedule.time} disabled={disabled} onChange={(time) => setSchedule({ ...value.schedule, time, anchorAt: undefined })} />
+          <TimeInput value={schedule.time} disabled={disabled} onChange={(time) => setSchedule({ ...schedule, time, anchorAt: undefined })} />
         </div>
       )}
 
-      {value.schedule.type === "weekly" && (
+      {schedule.type === "weekly" && (
         <div className="space-y-3">
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
             {weekdays.map((day) => {
-              const selected = value.schedule.type === "weekly" && value.schedule.weekdays.includes(day.value);
+              const selected = schedule.weekdays.includes(day.value);
               return (
                 <button
                   key={day.value}
+                  aria-pressed={selected}
                   type="button"
                   disabled={disabled}
                   className={cn(
@@ -125,11 +127,10 @@ export function ScheduleEditor({
                       : "border-border bg-background text-muted-foreground hover:text-foreground",
                   )}
                   onClick={() => {
-                    if (value.schedule.type !== "weekly") return;
                     const next = selected
-                      ? value.schedule.weekdays.filter((weekday) => weekday !== day.value)
-                      : [...value.schedule.weekdays, day.value].sort((left, right) => left - right);
-                    if (next.length) setSchedule({ ...value.schedule, weekdays: next });
+                      ? schedule.weekdays.filter((weekday) => weekday !== day.value)
+                      : [...schedule.weekdays, day.value].sort((left, right) => left - right);
+                    if (next.length) setSchedule({ ...schedule, weekdays: next });
                   }}
                 >
                   {day.label}
@@ -137,7 +138,7 @@ export function ScheduleEditor({
               );
             })}
           </div>
-          <TimeInput value={value.schedule.time} disabled={disabled} onChange={(time) => setSchedule({ ...value.schedule, time })} />
+          <TimeInput value={schedule.time} disabled={disabled} onChange={(time) => setSchedule({ ...schedule, time })} />
         </div>
       )}
     </div>

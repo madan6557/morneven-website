@@ -1870,7 +1870,7 @@ export default function BotManagerPage() {
   const activeOpenRouterProfileId = summary?.runtimeStatus.activeOpenRouterProfileId ?? "";
   const activeProviderAccountId = summary?.runtimeStatus.activeProviderAccountId ?? activeOpenRouterProfileId;
   const activeProviderAccountName = providerAccounts.find((account) => account.id === activeProviderAccountId)?.name ?? "";
-  const syncReasonText = runtimeDirty ? (summary?.runtimeSync.runtimeDirtyReason ?? "Runtime changes pending") : "No pending runtime changes";
+  const syncReasonText = runtimeDirty ? (summary?.runtimeSync.runtimeDirtyReason ?? "Runtime changes pending") : "";
   const currentProviderAnalytics = providerAnalytics?.provider === selectedAnalyticsProvider ? providerAnalytics : null;
   const balanceSparklineData = (() => {
     const creditBalance = currentProviderAnalytics?.creditBalance;
@@ -1966,7 +1966,7 @@ export default function BotManagerPage() {
           <div className={cn(panelClass, "flex min-h-[24rem] flex-col items-center justify-center text-center")}>
             <Bot className="h-10 w-10 text-destructive" />
             <h2 className="mt-4 font-heading text-xl text-foreground">Bot Manager service unavailable</h2>
-            <p className="mt-2 max-w-xl text-sm text-muted-foreground">Backend or Bot Manager service is not connected. Sync can retry the connection when the service is available.</p>
+            <p className="mt-2 max-w-xl text-sm text-muted-foreground">Try syncing again when the service is available.</p>
             <Button type="button" className="mt-4" onClick={() => void syncRuntime()} disabled={busy === "sync"}>
               {busy === "sync" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
               Sync
@@ -1979,10 +1979,10 @@ export default function BotManagerPage() {
           <Badge variant="outline" className="font-heading"><Brain className="mr-1 h-3 w-3" />{activeIdentity?.name ?? "No persona"}</Badge>
           <Badge variant={syncStateVariant}>Sync: {syncState}</Badge>
           <Badge variant="outline">Gateway: {gatewayState}</Badge>
-          {runtimeDirty && <Badge variant="destructive">Runtime dirty</Badge>}
-          <span className="min-w-0 truncate text-muted-foreground">Reason: {syncReasonText}</span>
+          {runtimeDirty && <Badge variant="destructive">Unsynced changes</Badge>}
+          {syncReasonText && <span className="min-w-0 break-words text-muted-foreground">{syncReasonText}</span>}
         </div>
-        <div role="tablist" aria-label="Bot Manager sections" className="hud-border bg-card/40 p-1 flex gap-1 overflow-x-auto">
+        <div role="tablist" aria-label="Bot Manager sections" className="hud-border flex flex-wrap gap-1 bg-card/40 p-1">
           {([
             { key: "runtime", label: "Runtime", icon: Bot },
             { key: "providers", label: "Providers", icon: KeyRound },
@@ -2946,7 +2946,7 @@ function ProviderAccountsSection({
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h3 className="font-heading text-base text-foreground">Provider accounts</h3>
-          <p className="text-xs text-muted-foreground">Named runtime accounts. Each provider has one default active account; personalities can override it.</p>
+          <p className="text-xs text-muted-foreground">Each provider has a default account. Individual personalities can use a different one.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <input className={cn(inputClass, "h-9 w-48 py-1.5")} value={search} onChange={(event) => onSearchChange(event.target.value)} placeholder="Search accounts" />

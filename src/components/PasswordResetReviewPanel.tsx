@@ -249,7 +249,7 @@ export default function PasswordResetReviewPanel({ enabled }: Props) {
         <ContentState
           kind="loading"
           title="Loading password reset requests"
-          description="Fetching account recovery requests for reviewer action."
+
           compact
         />
       ) : error ? (
@@ -265,7 +265,7 @@ export default function PasswordResetReviewPanel({ enabled }: Props) {
         <ContentState
           kind="empty"
           title="No password reset requests"
-          description="Manual account recovery requests will appear here for review."
+
           compact
         />
       ) : (

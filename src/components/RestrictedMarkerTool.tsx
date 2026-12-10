@@ -113,13 +113,11 @@ export default function RestrictedMarkerTool({
           onClick={insert}
           className="px-3 py-1.5 text-[10px] font-display tracking-wider uppercase rounded-sm border border-accent-orange/60 text-accent-orange hover:bg-accent-orange hover:text-background transition-colors"
         >
-          Wrap / Insert
+          Restrict text
         </button>
       </div>
-      <p className="text-[10px] font-body text-muted-foreground leading-relaxed text-justify">
-        Select text in the description and click <em>Wrap / Insert</em> to mark it as
-        restricted. With nothing selected, a placeholder block is added at the caret.
-        Output format: <code className="text-foreground/70">{`[L${threshold}+${track ? ` track=${track}` : ""}]…[/L${threshold}+]`}</code>
+      <p className="text-[10px] font-body text-muted-foreground leading-relaxed">
+        Select a passage to restrict it, or insert an empty block at the cursor. <code className="text-foreground/70">{`[L${threshold}+${track ? ` track=${track}` : ""}]…[/L${threshold}+]`}</code>
       </p>
     </div>
   );

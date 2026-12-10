@@ -86,7 +86,7 @@ function DesktopUnlock({
           <p className="font-display text-xs tracking-[0.25em] text-primary uppercase">Morneven Desktop</p>
           <h1 className="mt-2 font-heading text-2xl">{hasWorkspace ? "Unlock workspace" : "Create local workspace"}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Konten lokal tetap tersedia ketika backend tidak aktif. PIN ini hanya berlaku untuk workspace di komputer ini.
+            This PIN unlocks the workspace on this computer.
           </p>
         </div>
 

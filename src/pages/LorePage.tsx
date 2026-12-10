@@ -13,6 +13,7 @@ import {
 import type { Character, Creature, OtherLore, Place, Technology, LoreEvent } from "@/types";
 import { useAuth } from "@/contexts/AuthContext";
 import { AuthenticatedImage } from "@/components/AuthenticatedImage";
+import { ContentState } from "@/components/ContentState";
 import { ContentMetricPill } from "@/components/ContentMetricPill";
 import { ArrowUpDown, CalendarClock, Plus, Search, ShieldAlert, ShieldCheck } from "lucide-react";
 import { gecChipClass, GEC_LORE_ID } from "@/lib/gec";
@@ -27,6 +28,7 @@ type LoreListState<T> = {
   pageInfo: PageInfo | null;
   loading: boolean;
   queryKey: string;
+  error?: string;
 };
 
 type LoreLists = {
@@ -123,7 +125,7 @@ function loadLoreTab(tab: LoreTab, params: LorePageParams): Promise<PaginatedRes
 export default function LorePage() {
   const { category } = useParams<{ category?: string }>();
   const navigate = useNavigate();
-  const [active, setActive] = useState<LoreTab>(() => routeToTab(category));
+  const active = routeToTab(category);
   const [lists, setLists] = useState<LoreLists>({
     Characters: emptyList(),
     Places: emptyList(),
@@ -146,10 +148,6 @@ export default function LorePage() {
   });
 
   useEffect(() => {
-    setActive(routeToTab(category));
-  }, [category]);
-
-  useEffect(() => {
     const updatePageSize = () => setPageSize(getResponsivePageSize());
     window.addEventListener("resize", updatePageSize);
     return () => window.removeEventListener("resize", updatePageSize);
@@ -164,6 +162,7 @@ export default function LorePage() {
         ...current[tab],
         ...(mode === "replace" ? { items: [], pageInfo: null } : {}),
         loading: true,
+        error: undefined,
         queryKey,
       },
     }));
@@ -188,13 +187,14 @@ export default function LorePage() {
           },
         };
       });
-    } finally {
+    } catch (error) {
       setLists((current) => {
         if (current[tab].queryKey !== queryKey) return current;
         return {
           ...current,
           [tab]: {
             ...current[tab],
+            error: error instanceof Error ? error.message : "Check your connection and try again.",
             loading: false,
           },
         };
@@ -220,11 +220,11 @@ export default function LorePage() {
   const others = lists.Other.items;
 
   function showEmpty(tab: LoreTab) {
-    return !lists[tab].loading && lists[tab].items.length === 0;
+    return !lists[tab].loading && !lists[tab].error && lists[tab].items.length === 0;
   }
 
   return (
-    <div className="p-4 sm:p-6 md:p-8 space-y-6">
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 md:p-8 space-y-6">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h1 className="font-display text-xl sm:text-2xl tracking-[0.1em] text-primary">LORE / WIKI</h1>
@@ -232,7 +232,7 @@ export default function LorePage() {
         </div>
         {canCreateActiveLore && (
           <Link to="/author?tab=lore&action=create" className="flex items-center gap-1 px-3 py-1.5 text-xs font-display tracking-wider text-primary-foreground bg-primary rounded-sm hover:opacity-90 transition-opacity">
-            <Plus className="h-3 w-3" /> NEW
+            <Plus className="h-3 w-3" /> New entry
           </Link>
         )}
       </div>
@@ -241,8 +241,9 @@ export default function LorePage() {
       <div className="relative w-full">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <input
-          type="text"
-          placeholder="Search lore..."
+          type="search"
+          aria-label="Search lore"
+          placeholder="Search lore"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="adaptive-surface-soft w-full rounded-sm border pl-10 pr-3 py-2 text-sm font-body text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
@@ -251,31 +252,36 @@ export default function LorePage() {
 
       {/* Category buttons and sort */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div className="-mx-1 overflow-x-auto px-1 pb-1 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0">
-          <div className="flex min-w-max gap-2 sm:min-w-0 sm:flex-wrap">
+        <label className="flex items-center gap-2 text-sm lg:hidden">
+          <span id="lore-category-label">Category</span>
+          <select
+            aria-labelledby="lore-category-label"
+            value={active}
+            onChange={(e) => {
+              const tab = e.target.value as typeof tabs[number];
+              navigate(tab === "Personnel" ? "/lore/personnel" : `/lore/${loreRoutes[tab]}`);
+            }}
+            className="h-11 flex-1 rounded-md border bg-card px-3"
+          >
+            {tabs.map((t) => <option key={t}>{t}</option>)}
+          </select>
+        </label>
+        <nav aria-label="Lore categories" className="hidden flex-wrap gap-2 lg:flex">
           {tabs.map((t) => (
-            <button
+            <Link
               key={t}
-              onClick={() => {
-                if (t === "Personnel") {
-                  navigate("/lore/personnel");
-                  return;
-                }
-
-                setActive(t);
-                navigate(`/lore/${loreRoutes[t]}`);
-              }}
-              className={`inline-flex min-w-[6.25rem] items-center justify-center gap-1 truncate rounded-sm border px-3 py-2 text-[10px] font-display uppercase tracking-[0.08em] transition-colors sm:w-auto sm:px-4 sm:text-xs sm:tracking-[0.1em]
-                ${active === t ? "bg-primary text-primary-foreground border-primary" : "adaptive-surface-interactive text-muted-foreground"}`}
+              to={t === "Personnel" ? "/lore/personnel" : `/lore/${loreRoutes[t]}`}
+              aria-current={active === t ? "page" : undefined}
+              className={`inline-flex min-h-10 items-center gap-2 rounded-md border px-3 text-sm ${active === t ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-primary/50"}`}
             >
-              {t === "Personnel" && <ShieldCheck className="h-3 w-3" />}
-              {t === "Events" && <CalendarClock className="h-3 w-3" />}
+              {t === "Personnel" && <ShieldCheck className="size-4" />}
+              {t === "Events" && <CalendarClock className="size-4" />}
               {t}
-            </button>
+            </Link>
           ))}
-          </div>
-        </div>
+        </nav>
         <button
+          aria-label={sort === "name" ? "Sort by name descending" : "Sort by name ascending"}
           onClick={() => setSort(sort === "name" ? "name-desc" : "name")}
           className="flex items-center justify-center gap-1 px-3 py-2 text-xs font-display tracking-wider border border-border rounded-sm text-muted-foreground hover:bg-muted transition-colors sm:flex-shrink-0"
         >
@@ -284,9 +290,14 @@ export default function LorePage() {
         </button>
       </div>
 
+      {activeState.error && (
+        <ContentState kind="error" title="Couldn’t load lore" description={activeState.error} actionLabel="Retry"
+          onAction={() => requestLorePage(active, (activeState.pageInfo?.page ?? 0) + 1, activeState.pageInfo ? "append" : "replace")} />
+      )}
+
       {/* Characters */}
       {active === "Characters" && (
-        <div className="grid gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+        <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))]">
           {characters.map((c) => (
             <Link key={c.id} to={`/lore/characters/${c.id}`} className="block group">
               <div className="hud-border adaptive-surface overflow-hidden hover:glow-primary transition-shadow" style={{ borderColor: `${c.accentColor}30` }}>
@@ -332,7 +343,7 @@ export default function LorePage() {
                 <div className="p-4 space-y-1">
                   <h3 className="text-sm font-heading text-foreground group-hover:text-primary transition-colors">{p.name}</h3>
                   <p className="text-[10px] text-muted-foreground font-display tracking-wider uppercase">{p.type}</p>
-                  <p className="text-xs text-muted-foreground font-body text-justify line-clamp-2 mt-1">{p.shortDesc}</p>
+                  <p className="text-xs text-muted-foreground font-body line-clamp-2 mt-1">{p.shortDesc}</p>
                   <ContentMetricPill kind="stars" value={p.stars} active={p.viewerStarred} label="Stars" />
                 </div>
               </div>
@@ -360,7 +371,7 @@ export default function LorePage() {
                 <div className="p-4 space-y-1">
                   <h3 className="text-sm font-heading text-foreground group-hover:text-primary transition-colors">{t.name}</h3>
                   <p className="text-[10px] text-muted-foreground font-display tracking-wider uppercase">{t.category}</p>
-                  <p className="text-xs text-muted-foreground font-body text-justify line-clamp-2 mt-1">{t.shortDesc}</p>
+                  <p className="text-xs text-muted-foreground font-body line-clamp-2 mt-1">{t.shortDesc}</p>
                   <ContentMetricPill kind="stars" value={t.stars} active={t.viewerStarred} label="Stars" />
                 </div>
               </div>
@@ -402,7 +413,7 @@ export default function LorePage() {
                   >
                     {c.classification}
                   </Link>
-                  <p className="text-xs text-muted-foreground font-body text-justify line-clamp-2 mt-1">{c.shortDesc}</p>
+                  <p className="text-xs text-muted-foreground font-body line-clamp-2 mt-1">{c.shortDesc}</p>
                   <ContentMetricPill kind="stars" value={c.stars} active={c.viewerStarred} label="Stars" />
                 </div>
               </div>
@@ -440,7 +451,7 @@ export default function LorePage() {
                   {e.dateLabel && (
                     <p className="text-[10px] text-muted-foreground font-body italic truncate">{e.dateLabel}</p>
                   )}
-                  <p className="text-xs text-muted-foreground font-body text-justify line-clamp-2 mt-1">{e.shortDesc}</p>
+                  <p className="text-xs text-muted-foreground font-body line-clamp-2 mt-1">{e.shortDesc}</p>
                   <ContentMetricPill kind="stars" value={e.stars} active={e.viewerStarred} label="Stars" />
                 </div>
               </div>
@@ -468,7 +479,7 @@ export default function LorePage() {
                 <div className="p-4 space-y-1">
                   <h3 className="text-sm font-heading text-foreground group-hover:text-primary transition-colors">{o.title}</h3>
                   <p className="text-[10px] text-muted-foreground font-display tracking-wider uppercase">{o.category}</p>
-                  <p className="text-xs text-muted-foreground font-body text-justify line-clamp-2 mt-1">{o.shortDesc}</p>
+                  <p className="text-xs text-muted-foreground font-body line-clamp-2 mt-1">{o.shortDesc}</p>
                   <ContentMetricPill kind="stars" value={o.stars} active={o.viewerStarred} label="Stars" />
                 </div>
               </div>
@@ -484,7 +495,7 @@ export default function LorePage() {
             Showing {activeState.items.length} of {activeState.pageInfo.total}
           </p>
         )}
-        {activeState.pageInfo?.hasNextPage && (
+        {activeState.pageInfo?.hasNextPage && !activeState.error && (
           <button
             onClick={() => requestLorePage(active, activeState.pageInfo!.page + 1, "append")}
             disabled={activeState.loading}
@@ -493,7 +504,7 @@ export default function LorePage() {
             {activeState.loading ? "LOADING..." : "LOAD MORE"}
           </button>
         )}
-        {activeState.loading && !activeState.pageInfo?.hasNextPage && (
+        {activeState.loading && !activeState.pageInfo?.hasNextPage && !activeState.error && (
           <p className="text-xs text-muted-foreground font-body">Loading lore...</p>
         )}
       </div>

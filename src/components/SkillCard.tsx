@@ -205,7 +205,7 @@ export function SkillCard({ item, accent, variant = "skill" }: SkillCardProps) {
           {variant === "feature" && feature ? (
             <>
               {!expanded && (
-                <p className="text-sm font-body text-foreground/80 text-justify line-clamp-2">
+                <p className="text-sm font-body text-foreground/80 line-clamp-2">
                   {feature.summary || "No summary provided."}
                 </p>
               )}
@@ -285,7 +285,7 @@ export function SkillCard({ item, accent, variant = "skill" }: SkillCardProps) {
                     {restrictionLabel(feature.restriction)}
                   </p>
                 ) : null}
-                <p className="text-sm font-body text-foreground/85 text-justify">
+                <p className="text-sm font-body text-foreground/85">
                   {feature.summary || "No summary provided."}
                 </p>
               </section>
@@ -294,7 +294,7 @@ export function SkillCard({ item, accent, variant = "skill" }: SkillCardProps) {
                   <h4 className="text-[10px] font-display tracking-[0.18em] uppercase text-muted-foreground">
                     Details
                   </h4>
-                  <p className="text-sm font-body text-foreground/80 text-justify whitespace-pre-line">
+                  <p className="text-sm font-body text-foreground/80 whitespace-pre-line">
                     {feature.details}
                   </p>
                 </section>

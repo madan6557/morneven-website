@@ -163,7 +163,7 @@ export default function ManagementPage() {
     showValidation({
       variant: decision === "approved" ? "warning" : "error",
       title: `${decision === "approved" ? "Approve" : "Reject"} management request`,
-      description: "This decision may change personnel workflow state and cannot be treated as a draft.",
+      description: "Submitting records your decision on this request.",
       confirmLabel: decision === "approved" ? "Approve" : "Reject",
       cancelLabel: "Cancel",
       critical: true,
@@ -287,7 +287,7 @@ export default function ManagementPage() {
           </div>
           <h1 className="font-display text-xl uppercase tracking-[0.18em] text-primary">Management Locked</h1>
           <p className="mx-auto max-w-xl text-sm text-muted-foreground">
-            Guests cannot access the Management system. Use a personnel account to file requests, review team changes, or manage workflow approvals.
+            Sign in with a personnel account to manage requests and teams.
           </p>
         </Card>
       </div>
@@ -556,7 +556,7 @@ function FormHeader({
       </div>
       <div>
         <h2 className="font-display text-base uppercase tracking-[0.16em] text-foreground">{title}</h2>
-        <p className="mt-1 text-sm text-muted-foreground text-justify">{description}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       </div>
     </div>
   );
@@ -1055,9 +1055,6 @@ function RequestList({
           <Inbox className="h-5 w-5" />
         </div>
         <p className="font-display text-base uppercase tracking-[0.16em]">No Requests</p>
-        <p className="mx-auto max-w-md text-sm text-muted-foreground">
-          Nothing is waiting in this view. New workflow items will appear here when submitted.
-        </p>
       </Card>
     );
   }

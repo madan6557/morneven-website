@@ -154,7 +154,7 @@ export default function CharacterDetail() {
   return (
     <div className="space-y-0" style={{ "--char-accent": accentColor } as React.CSSProperties}>
       {/* Parallax header with custom accent and thumbnail */}
-      <div className="relative h-72 md:h-96 overflow-hidden flex items-end" style={resolvedHeaderImage ? { backgroundImage: `url(${resolvedHeaderImage})`, backgroundSize: "cover", backgroundPosition: "center" } : { backgroundColor: "var(--color-muted)" }}>
+      <div className="relative min-h-72 md:min-h-96 overflow-hidden flex items-end" style={resolvedHeaderImage ? { backgroundImage: `url(${resolvedHeaderImage})`, backgroundSize: "cover", backgroundPosition: "center" } : { backgroundColor: "var(--color-muted)" }}>
         <div className="absolute inset-0" style={{ background: `linear-gradient(135deg, ${accentMuted(accentColor)} 0%, transparent 62%)` }} />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/50 to-transparent z-10" />
         <div className="absolute top-0 left-0 right-0 h-1" style={{ backgroundColor: accentColor }} />
@@ -163,7 +163,7 @@ export default function CharacterDetail() {
             <span className="font-display text-8xl opacity-5 tracking-[0.3em]" style={{ color: accentReadable }}>{char.name.split(" ")[0].toUpperCase()}</span>
           </div>
         )}
-        <div className="relative z-20 p-6 md:p-8 w-full">
+        <div className="relative z-20 min-w-0 [overflow-wrap:anywhere] p-4 sm:p-6 md:p-8 w-full">
           <Link to="/lore" className="inline-flex items-center gap-1 text-xs font-heading text-muted-foreground hover:text-foreground transition-colors mb-3">
             <ArrowLeft className="h-3 w-3" /> BACK TO LORE
           </Link>
@@ -185,7 +185,7 @@ export default function CharacterDetail() {
         </div>
       </div>
 
-      <div className="p-6 md:p-8 space-y-8">
+      <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 md:p-8 space-y-8">
         <div className="h-px w-full" style={{ background: `linear-gradient(to right, transparent, ${accentSoftBorder}, transparent)` }} />
 
         {/* Quick-read profile strip */}
@@ -334,7 +334,7 @@ export default function CharacterDetail() {
               {/* Overview */}
               <TabsContent value="overview" className="mt-6 space-y-4">
                 <h2 className="font-heading text-lg tracking-wider text-foreground uppercase border-b pb-2" style={{ borderColor: `${accentColor}30` }}>Field Brief</h2>
-                <p className="text-sm font-body text-foreground/90 text-justify italic border-l-2 pl-4" style={{ borderColor: accentColor }}>
+                <p className="text-sm font-body text-foreground/90 italic border-l-2 pl-4" style={{ borderColor: accentColor }}>
                   {char.shortDesc}
                 </p>
               </TabsContent>
@@ -343,7 +343,7 @@ export default function CharacterDetail() {
               <TabsContent value="background" className="mt-6 space-y-6">
                 <div className="space-y-4">
                   <h2 className="font-heading text-lg tracking-wider text-foreground uppercase border-b pb-2" style={{ borderColor: `${accentColor}30` }}>Background</h2>
-                  <RedactedBlock fullDesc={char.fullDesc} paragraphClass="text-sm font-body text-foreground/80 leading-relaxed text-justify" />
+                  <RedactedBlock fullDesc={char.fullDesc} paragraphClass="text-sm font-body text-foreground/80 leading-relaxed" />
                 </div>
               </TabsContent>
 
@@ -367,7 +367,7 @@ export default function CharacterDetail() {
                           <h3 className="font-heading text-sm tracking-wider text-foreground uppercase">{c.title}</h3>
                           {c.date && <span className="text-[10px] font-display tracking-wider text-muted-foreground whitespace-nowrap">{c.date}</span>}
                         </div>
-                        <p className="text-sm font-body text-foreground/80 leading-relaxed text-justify">{c.description}</p>
+                        <p className="text-sm font-body text-foreground/80 leading-relaxed">{c.description}</p>
                       </div>
                     ))}
                   </div>
@@ -449,7 +449,7 @@ function FieldNoteList({
             <h3 className="font-heading text-sm tracking-wider text-foreground uppercase">{item.title}</h3>
             {item.date && <span className="text-[10px] font-display tracking-wider text-muted-foreground">{item.date}</span>}
           </div>
-          <p className="text-sm font-body text-foreground/80 leading-relaxed text-justify whitespace-pre-line">{item.body}</p>
+          <p className="text-sm font-body text-foreground/80 leading-relaxed whitespace-pre-line">{item.body}</p>
         </div>
       ))}
     </div>

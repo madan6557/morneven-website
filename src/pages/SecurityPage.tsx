@@ -243,12 +243,8 @@ export default function SecurityPage() {
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 md:px-6 xl:px-8">
         <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div className="space-y-2">
-            <p className="font-display text-[10px] uppercase tracking-[0.28em] text-muted-foreground">Security Manager Console</p>
             <h1 className="font-display text-3xl uppercase tracking-[0.14em] text-primary md:text-4xl">Security</h1>
             <div className="mecha-line w-32" />
-            <p className="max-w-4xl text-sm leading-7 text-muted-foreground md:text-base">
-              Global security posture, event evidence, session control, block control, and upload scan visibility.
-            </p>
           </div>
           <Button type="button" variant="outline" className="gap-2" onClick={() => void loadSecurity()} disabled={state.loading}>
             <RefreshCw className={cn("h-4 w-4", state.loading && "animate-spin")} />
@@ -382,7 +378,7 @@ export default function SecurityPage() {
           <Card className={panelClass}>
             <CardHeader>
               <CardTitle className="font-display text-xl uppercase tracking-[0.12em] text-primary">Feature switch</CardTitle>
-              <CardDescription>Controlled by backend `SECURITY_LEVEL`.</CardDescription>
+              <CardDescription>Set by the SECURITY_LEVEL environment variable.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               {status ? Object.entries(status.features).map(([key, enabled]) => (

@@ -930,13 +930,10 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="w-full space-y-5 p-4 sm:p-5 md:space-y-6 md:p-6 xl:p-8">
+    <div className="mx-auto max-w-7xl w-full space-y-5 p-4 sm:p-5 md:space-y-6 md:p-6 xl:p-8">
       <div className="space-y-3">
         <h1 className="font-display text-2xl tracking-[0.1em] text-primary">SETTINGS</h1>
         <div className="mecha-line w-32" />
-        <p className={helperTextClass}>
-          Control appearance, account security, clearance obligations, and high-risk maintenance actions from one operational page.
-        </p>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 md:gap-4">
@@ -959,7 +956,8 @@ export default function SettingsPage() {
           <SectionCard
             icon={Sparkles}
             title="Appearance"
-            description="Adjust interface presentation and active theme."
+            defaultOpen
+
           >
             <div className="rounded-sm border border-border/70 bg-background/45 p-3">
               <ThemeToggle variant="full" />
@@ -968,8 +966,8 @@ export default function SettingsPage() {
 
           <SectionCard
             icon={UsersRound}
-            title="Account Snapshot"
-            description="Current identity, clearance, and role assignment for this session."
+            title="Account details"
+
           >
             <div className="space-y-2 text-sm font-body">
               <Row label="Username" value={username} />
@@ -983,7 +981,7 @@ export default function SettingsPage() {
           <SectionCard
             icon={DatabaseZap}
             title="System Version"
-            description="Current frontend and backend release metadata for deployment verification."
+
           >
             <div className="space-y-2 text-sm font-body">
               <Row label="Website" value={WEB_VERSION} strong />
@@ -999,13 +997,13 @@ export default function SettingsPage() {
             <SectionCard
               icon={DatabaseZap}
               title="Obligation Status"
-              description="Track submission and supervision quotas attached to your current authority band."
+              description="Submission and supervision quotas for your clearance level."
             >
               {quotaLoading ? (
                 <ContentState
                   kind="loading"
                   title="Loading obligation status"
-                  description="Fetching current submission and supervision totals."
+
                   compact
                   className="bg-background/45"
                 />
@@ -1035,7 +1033,7 @@ export default function SettingsPage() {
             <SectionCard
               icon={KeyRound}
               title="Account Security"
-              description="Sensitive actions are grouped here so password changes and account deletion are easier to review before execution."
+
               className={cn("border-destructive/25", !hasMaintenanceAccess && "lg:col-span-2 2xl:col-span-3")}
             >
               <div className="space-y-4">
@@ -1100,7 +1098,7 @@ export default function SettingsPage() {
                   <div className="space-y-1">
                     <p className="font-heading text-sm tracking-[0.12em] text-destructive uppercase">Delete Account</p>
                     <p className="text-sm text-muted-foreground">
-                      This action is irreversible and should only be used when backend cleanup policy has been confirmed.
+                      Deleting your account permanently removes your access.
                     </p>
                   </div>
                   <div className="grid gap-3 md:grid-cols-2">
@@ -1160,7 +1158,7 @@ export default function SettingsPage() {
             <SectionCard
               icon={MessageSquareWarning}
               title="User Reporting"
-              description="Report account abuse, impersonation, or security concerns. Authorized reviewers can triage and apply moderation outcomes from the same queue."
+              description="Report abuse, impersonation, or a security concern."
               className={cn(!hasMaintenanceAccess && "lg:col-span-2 2xl:col-span-3")}
             >
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -1266,7 +1264,7 @@ export default function SettingsPage() {
                       <ContentState
                         kind="loading"
                         title="Loading submitted reports"
-                        description="Fetching reports tied to your account."
+
                         compact
                         className="bg-background/45"
                       />
@@ -1284,7 +1282,7 @@ export default function SettingsPage() {
                       <ContentState
                         kind="empty"
                         title="No reports submitted"
-                        description="Submitted account reports will appear here with their latest review state."
+
                         compact
                         className="bg-background/45"
                       />
@@ -1329,7 +1327,7 @@ export default function SettingsPage() {
                         <ContentState
                           kind="loading"
                           title="Loading moderation queue"
-                          description="Fetching reports awaiting reviewer action."
+
                           compact
                           className="bg-background/45"
                         />
@@ -1347,7 +1345,7 @@ export default function SettingsPage() {
                         <ContentState
                           kind="empty"
                           title="Queue clear"
-                          description="No account reports are waiting for review."
+
                           compact
                           className="bg-background/45"
                         />
@@ -1519,7 +1517,7 @@ export default function SettingsPage() {
                 <ContentState
                   kind="loading"
                   title="Loading system chat status"
-                  description="Fetching the latest channel and membership snapshot."
+
                   compact
                   className="bg-background/45"
                 />
@@ -1537,7 +1535,7 @@ export default function SettingsPage() {
                 <>
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <p className="text-sm text-muted-foreground">
-                      Use this when membership or system-managed channels appear out of sync with the backend.
+                      Sync if members are missing from their channels.
                     </p>
                     <Button
                       type="button"
@@ -1648,7 +1646,7 @@ export default function SettingsPage() {
             <SectionCard
               icon={HardDrive}
               title="PL7 Storage Cleanup"
-              description="Inspect object storage health, detect orphans, and run controlled cleanup when records no longer reference a file."
+              description="Find and remove files that no record uses."
               className="border-primary/35"
               accentClass="text-primary"
             >
@@ -1656,7 +1654,7 @@ export default function SettingsPage() {
                 <ContentState
                   kind="loading"
                   title="Loading storage cleanup status"
-                  description="Inspecting object storage references and orphan counts."
+
                   compact
                   className="bg-background/45"
                 />
@@ -1794,7 +1792,7 @@ export default function SettingsPage() {
             <SectionCard
               icon={AlertTriangle}
               title="PL7 Data Backup"
-              description="Queue full Morneven backup jobs for SQL database, compatibility JSON, and selected attachment sources."
+              description="Back up the database, compatibility JSON, and selected attachments."
               className="border-warning/40"
               accentClass="text-warning"
             >
@@ -2025,7 +2023,7 @@ export default function SettingsPage() {
                     <ContentState
                       kind="loading"
                       title="Loading backup history"
-                      description="Fetching recent backup jobs."
+
                       compact
                       className="bg-background/45"
                     />
@@ -2043,7 +2041,7 @@ export default function SettingsPage() {
                     <ContentState
                       kind="empty"
                       title="No backup jobs yet"
-                      description="Start a new backup when archive data needs to be packaged."
+
                       compact
                       className="bg-background/45"
                     />
@@ -2304,7 +2302,7 @@ export default function SettingsPage() {
                         Scanner approval required
                       </p>
                       <p className="text-xs leading-5 text-muted-foreground">
-                        Choose the blocked backup files you explicitly want to restore. Unchecked files stay skipped.
+                        Select the blocked files to include in this restore.
                       </p>
                       <div className="space-y-2">
                         {migrationScannerFiles.map((file) => (
@@ -2478,7 +2476,7 @@ export default function SettingsPage() {
                     <ContentState
                       kind="loading"
                       title="Loading migration history"
-                      description="Fetching recent migration jobs."
+
                       compact
                       className="bg-background/45"
                     />
@@ -2496,7 +2494,7 @@ export default function SettingsPage() {
                     <ContentState
                       kind="empty"
                       title="No migration jobs yet"
-                      description="Start a live migration to a new backend or restore this backend from a backup ZIP."
+
                       compact
                       className="bg-background/45"
                     />
@@ -2591,7 +2589,7 @@ function SummaryTile({
       </div>
       <div className="space-y-1">
         <p className="font-display text-base tracking-[0.08em] text-primary break-words sm:text-xl">{value}</p>
-        <p className="line-clamp-2 text-[11px] leading-4 text-muted-foreground text-justify sm:text-sm sm:leading-5">{description}</p>
+        <p className="line-clamp-2 text-[11px] leading-4 text-muted-foreground sm:text-sm sm:leading-5">{description}</p>
       </div>
     </div>
   );
@@ -2608,14 +2606,12 @@ function SectionCard({
 }: {
   icon: ComponentType<{ className?: string }>;
   title: string;
-  description: string;
+  description?: string;
   children: ReactNode;
   className?: string;
   accentClass?: string;
   defaultOpen?: boolean;
 }) {
-  // Mobile-only collapse so users don't scroll past long feature blocks to
-  // reach the bottom panels. On >=sm, content is always expanded.
   const [open, setOpen] = useState(defaultOpen);
   return (
     <section className={cn("hud-border bg-card space-y-4 p-4 sm:space-y-5 sm:p-5", className)}>
@@ -2623,24 +2619,24 @@ function SectionCard({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-start gap-2 text-left sm:cursor-default"
+        className="flex w-full items-start gap-2 text-left"
       >
         <div className="flex-1 space-y-2">
           <div className="flex items-center gap-2">
             <Icon className={cn("h-4 w-4", accentClass)} />
             <h3 className={cn("min-w-0 break-words font-heading text-sm tracking-[0.15em] uppercase", accentClass)}>{title}</h3>
           </div>
-          <p className="text-sm leading-5 sm:leading-6 text-muted-foreground text-justify">{description}</p>
+          {description && <p className="text-sm leading-6 text-muted-foreground">{description}</p>}
         </div>
         <ChevronDown
           className={cn(
-            "h-4 w-4 mt-1 shrink-0 text-muted-foreground transition-transform sm:hidden",
+            "h-4 w-4 mt-1 shrink-0 text-muted-foreground transition-transform",
             open && "rotate-180",
           )}
           aria-hidden
         />
       </button>
-      <div className={cn(open ? "block" : "hidden", "sm:block", "space-y-4 sm:space-y-5")}>{children}</div>
+      <div className={cn(open ? "block" : "hidden", "space-y-4 sm:space-y-5")}>{children}</div>
     </section>
   );
 }
