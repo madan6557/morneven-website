@@ -1,3 +1,5 @@
+import { ArchiveLayout } from "@/features/workspace/ArchiveLayout";
+import { ProjectPublications } from "@/features/workspace/Publications";
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -151,6 +153,7 @@ export default function ProjectDetail() {
       <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 md:p-8 space-y-8">
         <div className="mecha-line" />
 
+        <ProjectPublications project={project} />
         <Tabs defaultValue="overview" className="w-full">
           <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-sm p-1.5 sm:inline-flex sm:h-auto sm:w-auto sm:grid-cols-4">
             <TabsTrigger value="overview" className="text-[11px] font-heading tracking-wider uppercase">
@@ -168,17 +171,19 @@ export default function ProjectDetail() {
           </TabsList>
 
           <TabsContent value="overview" className="mt-6 space-y-4">
-            <DetailAdaptiveSection
-              className="xl:grid-cols-[minmax(0,0.72fr)_minmax(320px,0.5fr)] 2xl:grid-cols-[minmax(0,0.68fr)_minmax(380px,0.52fr)]"
-              aside={
-                project.features?.length > 0 ? (
-                  <SkillList items={project.features} variant="feature" gridClassName="lg:grid-cols-1" />
-                ) : null
-              }
-            >
-              <h2 className="font-heading text-lg tracking-wider text-foreground uppercase">Description</h2>
-              <RedactedBlock fullDesc={project.fullDesc} />
-            </DetailAdaptiveSection>
+            <ArchiveLayout kind="project" id={project.id} entry={project}>
+              <DetailAdaptiveSection
+                className="xl:grid-cols-[minmax(0,0.72fr)_minmax(320px,0.5fr)] 2xl:grid-cols-[minmax(0,0.68fr)_minmax(380px,0.52fr)]"
+                aside={
+                  project.features?.length > 0 ? (
+                    <SkillList items={project.features} variant="feature" gridClassName="lg:grid-cols-1" />
+                  ) : null
+                }
+              >
+                <h2 className="font-heading text-lg tracking-wider text-foreground uppercase">Description</h2>
+                <RedactedBlock fullDesc={project.fullDesc} />
+              </DetailAdaptiveSection>
+            </ArchiveLayout>
           </TabsContent>
 
           <TabsContent value="patches" className="mt-6 space-y-4">

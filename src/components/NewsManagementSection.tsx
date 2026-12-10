@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import {
   getNewsPage,
@@ -188,6 +189,11 @@ export default function NewsManagementSection() {
             </button>
           </div>
 
+          {editing.id && editing.hasDetail && (
+            <Link to={`/author/layout/news/${editing.id}`} className="inline-flex min-h-10 items-center rounded-md border border-border px-3 text-sm font-medium hover:bg-muted">
+              Edit page layout
+            </Link>
+          )}
           <div className="grid gap-4 md:grid-cols-2">
             <div className="md:col-span-2">
               <label className={labelClass}>Headline</label>

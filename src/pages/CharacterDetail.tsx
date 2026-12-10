@@ -1,3 +1,4 @@
+import { ArchiveLayout } from "@/features/workspace/ArchiveLayout";
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -188,6 +189,7 @@ export default function CharacterDetail() {
       <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 md:p-8 space-y-8">
         <div className="h-px w-full" style={{ background: `linear-gradient(to right, transparent, ${accentSoftBorder}, transparent)` }} />
 
+        <ArchiveLayout kind="characters" id={char.id} entry={char} />
         {/* Quick-read profile strip */}
         <div className="grid gap-4 md:grid-cols-3">
           <div className="hud-border bg-card p-4 space-y-1" style={{ borderColor: accentSoftBorder }}>

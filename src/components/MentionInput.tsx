@@ -19,6 +19,7 @@ interface Props {
   // accent color for the highlighted suggestion row
   accentColor?: string;
   autoFocus?: boolean;
+  suggestions?: readonly string[];
 }
 
 interface Suggestion {
@@ -40,6 +41,7 @@ export default function MentionInput({
   inputRef,
   accentColor,
   autoFocus,
+  suggestions,
 }: Props) {
   const localRef = useRef<HTMLInputElement>(null);
   const ref = inputRef ?? localRef;
@@ -50,6 +52,7 @@ export default function MentionInput({
   const [activeIdx, setActiveIdx] = useState(0);
 
   useEffect(() => {
+    if (suggestions) return;
     let alive = true;
     listPersonnel().then((rows) => {
       if (!alive) return;
@@ -59,19 +62,20 @@ export default function MentionInput({
           label: r.note ? `${r.username} · ${r.note}` : r.username,
         })),
       );
-    });
+    }).catch(() => undefined);
     return () => {
       alive = false;
     };
-  }, []);
+  }, [suggestions]);
 
   const filtered = useMemo(() => {
     if (!open) return [];
     const q = query.toLowerCase();
-    return people
+    const options = suggestions ? suggestions.map((username) => ({ username, label: username })) : people;
+    return options
       .filter((p) => p.username.toLowerCase().includes(q))
       .slice(0, 6);
-  }, [open, query, people]);
+  }, [open, query, people, suggestions]);
 
   const detectTrigger = (next: string, caret: number) => {
     const upToCaret = next.slice(0, caret);
