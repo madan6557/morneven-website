@@ -7,6 +7,7 @@ import { ContentState } from "@/components/ContentState";
 import { showValidation } from "@/components/ui/validation-dialog";
 import { getCharacter, getCreature, getEvent, getGalleryItem, getNewsItem, getOther, getPlace, getProject, getTech } from "@/services/api";
 import { collectionContext, type ContextItem } from "@/features/workspace/layoutContext";
+import { useWorkspaceUserId, workspaceQueryKey } from "@/features/workspace/session";
 import { readLayout, writeLayout } from "@/features/workspace/api";
 import { LayoutEditor } from "@/features/workspace/LayoutEditor";
 import { resourceUrl, type ContentKind, type Layout, type LayoutDraft } from "@/features/workspace/types";
@@ -20,13 +21,15 @@ export default function ContentLayoutPage() {
   const params = useParams();
   const id = params.entityId ?? "";
   const kind = params.kind as ContentKind;
+  const userId = useWorkspaceUserId();
+  if (!userId) return <ContentState kind="empty" title="Sign in to edit this layout" />;
   if (!Object.prototype.hasOwnProperty.call(getEntry, kind) || !id) return <ContentState kind="empty" title="Content page not found" />;
-  return <ContentLayoutForm key={kind + id} kind={kind} id={id} />;
+  return <ContentLayoutForm key={userId + ":" + kind + ":" + id} kind={kind} id={id} userId={userId} />;
 }
 
-function ContentLayoutForm({ kind, id }: { kind: ContentKind; id: string }) {
-  const query = useQuery({ queryKey: ["layout-draft", kind, id], queryFn: () => readLayout(kind, id), retry: false });
-  const contextQuery = useQuery({ queryKey: ["layout-entry", kind, id], queryFn: () => getEntry[kind](id), retry: false });
+function ContentLayoutForm({ kind, id, userId }: { kind: ContentKind; id: string; userId: string }) {
+  const query = useQuery({ queryKey: workspaceQueryKey(userId, "layout-draft", kind, id), queryFn: () => readLayout(kind, id), retry: false });
+  const contextQuery = useQuery({ queryKey: workspaceQueryKey(userId, "layout-entry", kind, id), queryFn: () => getEntry[kind](id), retry: false });
   const cache = useQueryClient();
   const [saved, setSaved] = useState<LayoutDraft | null>(null);
   const [draft, setDraft] = useState<Layout | null>(null);
@@ -34,8 +37,8 @@ function ContentLayoutForm({ kind, id }: { kind: ContentKind; id: string }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const baseline = saved ?? query.data;
-  const document = draft ?? baseline?.draft;
+  const baseline = query.isError ? undefined : saved ?? query.data;
+  const document = baseline ? draft ?? baseline.draft : undefined;
   const dirty = Boolean(draft && JSON.stringify(draft) !== JSON.stringify(baseline?.draft));
 
   useEffect(() => {
@@ -56,7 +59,7 @@ function ContentLayoutForm({ kind, id }: { kind: ContentKind; id: string }) {
       setSaved(state);
       setDraft(null);
       setDraftRevision(null);
-      cache.setQueryData(["layout-draft", kind, id], state);
+      cache.setQueryData(workspaceQueryKey(userId, "layout-draft", kind, id), state);
       void cache.invalidateQueries({ queryKey: ["published-layout", kind, id] });
       setMessage(action === "publish" ? "Layout published." : action === "unpublish" ? "Layout unpublished." : "Draft saved.");
     } catch (reason) {

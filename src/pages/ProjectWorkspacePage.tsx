@@ -18,6 +18,7 @@ import { LayoutRenderer, input, label, surface } from "@/features/workspace/Layo
 import { PublicationView } from "@/features/workspace/Publications";
 import { Reports } from "@/features/workspace/Reports";
 import { Tasks } from "@/features/workspace/Tasks";
+import { useWorkspaceUserId, workspaceQueryKey } from "@/features/workspace/session";
 import { WorkspaceMembers } from "@/features/workspace/WorkspaceMembers";
 import { blankLayout, progress, uid, type Data, type Kind, type Publication, type WorkspaceResponse } from "@/features/workspace/types";
 
@@ -29,16 +30,18 @@ const views = [
 const emptyCatalog = { resources: [], people: [], assignees: [], teams: [] };
 export default function ProjectWorkspacePage() {
   const id = useParams().id ?? "";
-  return <WorkspacePage key={id} id={id} />;
+  const userId = useWorkspaceUserId();
+  if (!userId) return <ContentState kind="empty" title="Sign in to open this workspace" />;
+  return <WorkspacePage key={userId + ":" + id} id={id} userId={userId} />;
 }
 
-function WorkspacePage({ id }: { id: string }) {
+function WorkspacePage({ id, userId }: { id: string; userId: string }) {
   const cache = useQueryClient();
   const [params, setParams] = useSearchParams();
   const selected = views.find(([key]) => key === params.get("view"))?.[0] ?? "tasks";
-  const queryKey = ["project-workspace", id];
+  const queryKey = workspaceQueryKey(userId, "workspace", id);
   const query = useQuery({ queryKey, queryFn: () => readWorkspace(id), retry: false });
-  const workspace = query.data?.workspace;
+  const workspace = query.isError ? null : query.data?.workspace;
   const writable = Boolean(workspace && workspace.role !== "viewer");
   const owner = workspace?.role === "owner";
   const [draft, setDraft] = useState<{ revision: number; data: Data; base: Data } | null>(null);
@@ -48,10 +51,10 @@ function WorkspacePage({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<{ publication: Publication; revision: number } | null>(null);
   const [message, setMessage] = useState("");
-  const catalogQuery = useQuery({ queryKey: ["workspace-catalog", id], queryFn: () => readCatalog(id), enabled: Boolean(workspace), retry: false });
+  const catalogQuery = useQuery({ queryKey: workspaceQueryKey(userId, "catalog", id), queryFn: () => readCatalog(id), enabled: Boolean(workspace), retry: false });
   const catalog = catalogQuery.data ?? emptyCatalog;
-  const history = useQuery({ queryKey: ["workspace-history", id], queryFn: () => readHistory(id), enabled: Boolean(workspace && selected === "history"), retry: false });
-  const comments = useQuery({ queryKey: ["workspace-comments", id], queryFn: () => readComments(id), enabled: Boolean(workspace && selected === "team"), retry: false });
+  const history = useQuery({ queryKey: workspaceQueryKey(userId, "history", id), queryFn: () => readHistory(id), enabled: Boolean(workspace && selected === "history"), retry: false });
+  const comments = useQuery({ queryKey: workspaceQueryKey(userId, "comments", id), queryFn: () => readComments(id), enabled: Boolean(workspace && selected === "team"), retry: false });
 
   useEffect(() => {
     if (!draft) return;
@@ -67,8 +70,8 @@ function WorkspacePage({ id }: { id: string }) {
   function replaceCache(revision: number, data: Data) {
     cache.setQueryData<WorkspaceResponse>(queryKey, (latest) =>
       latest?.workspace ? { ...latest, workspace: { ...latest.workspace, revision, data } } : latest);
-    void cache.invalidateQueries({ queryKey: ["workspace-catalog", id] });
-    void cache.invalidateQueries({ queryKey: ["workspace-history", id] });
+    void cache.invalidateQueries({ queryKey: workspaceQueryKey(userId, "catalog", id) });
+    void cache.invalidateQueries({ queryKey: workspaceQueryKey(userId, "history", id) });
   }
   async function run(action: () => Promise<void>, success?: string) {
     if (busy) return false;
@@ -89,8 +92,8 @@ function WorkspacePage({ id }: { id: string }) {
   async function refresh() {
     const latest = await query.refetch();
     if (latest.isError) throw latest.error;
-    void cache.invalidateQueries({ queryKey: ["workspace-catalog", id] });
-    void cache.invalidateQueries({ queryKey: ["workspace-history", id] });
+    void cache.invalidateQueries({ queryKey: workspaceQueryKey(userId, "catalog", id) });
+    void cache.invalidateQueries({ queryKey: workspaceQueryKey(userId, "history", id) });
     void cache.invalidateQueries({ queryKey: ["project-publications", id] });
   }
   function publicationAction(kind: Kind, sourceId: string) {
@@ -153,7 +156,7 @@ function WorkspacePage({ id }: { id: string }) {
     </div>}
     {query.isPending && <ContentState kind="loading" title="Loading workspace" />}
     {query.isError && <ContentState kind="error" title="Couldn’t load workspace" description={query.error.message} actionLabel="Retry" onAction={() => void query.refetch()} />}
-    {query.data && !workspace && <ContentState kind="empty" title={query.data.canActivate ? "Start tracking this project" : "Workspace unavailable"}
+    {!query.isError && query.data && !workspace && <ContentState kind="empty" title={query.data.canActivate ? "Start tracking this project" : "Workspace unavailable"}
       description={query.data.canActivate ? "Create a workspace for project tasks, pages, and reports." : "Ask the project owner to add you."}
       actionLabel={query.data.canActivate ? "Activate workspace" : undefined}
       onAction={() => void run(async () => { await activateWorkspace(id); await refresh(); }, "Workspace activated.")} />}

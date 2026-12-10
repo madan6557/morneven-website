@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ValidationDialogProvider } from "@/components/ui/validation-dialog";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { useWorkspaceUserId, workspaceQueryKey } from "@/features/workspace/session";
 import { AppLayout } from "@/components/AppLayout";
 import { AuthorRoute } from "@/components/AuthorRoute";
 import { DesktopWorkspaceGate } from "@/components/DesktopWorkspaceGate";
@@ -63,6 +64,19 @@ function DesktopRouteGuard({ children }: { children: ReactNode }) {
   return children;
 }
 
+function WorkspaceCacheBoundary() {
+  const userId = useWorkspaceUserId();
+  const previousUser = useRef(userId);
+
+  useEffect(() => {
+    const previous = previousUser.current;
+    if (previous && previous !== userId) queryClient.removeQueries({ queryKey: workspaceQueryKey(previous) });
+    previousUser.current = userId;
+  }, [userId]);
+
+  return null;
+}
+
 function App() {
   useEffect(() => {
     applyTheme(resolveInitialTheme());
@@ -72,6 +86,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <DesktopWorkspaceGate>
         <AuthProvider>
+          <WorkspaceCacheBoundary />
           <TooltipProvider>
             <ValidationDialogProvider>
               <Toaster />

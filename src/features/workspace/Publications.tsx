@@ -3,7 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { isDesktopApp } from "@/services/desktop/runtime";
-import { useAuth } from "@/contexts/AuthContext";
+import { useWorkspaceUserId, workspaceQueryKey } from "./session";
 import type { Project } from "@/types";
 import { readPublications, readWorkspace } from "./api";
 import { collectionContext } from "./layoutContext";
@@ -37,15 +37,15 @@ function PublishedConnections({ entries, edges, privatePreview }: { edges: Edge[
 }
 export function ProjectPublications({ project }: { project: Project }) {
   const [params] = useSearchParams();
-  const { isAuthenticated, role } = useAuth();
+  const userId = useWorkspaceUserId();
   const publicQuery = useQuery({ queryKey: ["project-publications", project.id], queryFn: () => readPublications(project.id), retry: false, enabled: !isDesktopApp });
   const privateQuery = useQuery({
-    queryKey: ["project-workspace", project.id], queryFn: () => readWorkspace(project.id), retry: false,
-    enabled: !isDesktopApp && Boolean(isAuthenticated) && role !== "guest",
+    queryKey: workspaceQueryKey(userId, "workspace", project.id), queryFn: () => readWorkspace(project.id), retry: false,
+    enabled: !isDesktopApp && userId !== null,
   });
   const items = publicQuery.data ?? [];
   const active = items.find((item) => item.kind + ":" + item.id === params.get("publication"));
-  const hasWorkspace = Boolean(privateQuery.data?.workspace ?? privateQuery.data?.canActivate);
+  const hasWorkspace = Boolean(userId && !privateQuery.isError && (privateQuery.data?.workspace ?? privateQuery.data?.canActivate));
   if (!items.length && !hasWorkspace) return null;
   return <section className={surface + " space-y-3"}>
     <div className="flex flex-wrap items-center justify-between gap-3">
