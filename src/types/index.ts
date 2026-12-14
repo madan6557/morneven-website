@@ -502,6 +502,7 @@ export interface PersonnelReport {
 }
 
 export interface PersonnelUser {
+  isBot?: boolean;
   id: string;
   username: string;
   email: string;

@@ -4,12 +4,12 @@ import { motion } from "framer-motion";
 import { Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRevealTimer } from "@/hooks/useRevealTimer";
-import { requestPasswordReset, submitPasswordResetRequest } from "@/services/accountApi";
+import { submitPasswordResetRequest } from "@/services/accountApi";
 import { TURNSTILE_SITE_KEY } from "@/lib/turnstile";
 import { Button } from "@/components/ui/button";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
 
-type ForgotView = "options" | "email" | "request";
+type ForgotView = "options" | "request";
 
 export default function Auth() {
   const [isLogin, setIsLogin] = useState(true);
@@ -33,9 +33,7 @@ export default function Auth() {
   const topic = useLocation().state?.topic;
   const destination = ["/projects", "/lore", "/maps", "/gallery"].includes(topic) ? topic : "/home";
   const { login, register, guestLogin } = useAuth();
-  const submitLabel = forgotView === "email"
-    ? "Send reset email"
-    : forgotView === "request"
+  const submitLabel = forgotView === "request"
       ? "Send request"
       : (isLogin ? "Sign in" : "Create account");
 
@@ -70,7 +68,6 @@ export default function Auth() {
     setFormError("");
     setNotice("");
     if (submitting) return;
-    if (forgotView === "email") return handleForgotPasswordEmail();
     if (forgotView === "request") return handlePasswordResetRequest();
     if (forgotView || !validate()) return;
     if (TURNSTILE_SITE_KEY && !turnstileToken) {
@@ -100,29 +97,6 @@ export default function Auth() {
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Guest access failed");
     } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleForgotPasswordEmail = async () => {
-    setFormError("");
-    setNotice("");
-    if (!email || !/\S+@\S+\.\S+/.test(email)) {
-      setErrors((current) => ({ ...current, email: "Enter your email first" }));
-      return;
-    }
-    if (TURNSTILE_SITE_KEY && !turnstileToken) {
-      setFormError("Complete the security check.");
-      return;
-    }
-    setSubmitting(true);
-    try {
-      await requestPasswordReset(email.trim().toLowerCase(), turnstileToken || undefined);
-      setNotice("If this email is registered, check your inbox for reset instructions.");
-    } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Password reset request failed");
-    } finally {
-      setTurnstileResetKey((k) => k + 1);
       setSubmitting(false);
     }
   };
@@ -285,13 +259,9 @@ export default function Auth() {
               {forgotView === "options" ? (
                 <div className="space-y-3">
                   <p className="text-xs font-heading tracking-wider text-muted-foreground uppercase">Account recovery</p>
-                  <button
-                    type="button"
-                    onClick={() => changeRecoveryView("email")}
-                    className="w-full rounded-sm border border-border px-3 py-2 text-left text-sm text-foreground hover:border-primary/60 hover:bg-muted/40"
-                  >
-                    Send a reset email
-                  </button>
+                  <p className="text-sm text-muted-foreground">
+                    An administrator reviews each request. After approval, choose “Check a reset request” and confirm the new password you submitted. Requests expire after 48 hours.
+                  </p>
                   <button
                     type="button"
                     onClick={() => changeRecoveryView("request")}
@@ -306,14 +276,6 @@ export default function Auth() {
                   >
                     Check a reset request
                   </button>
-                </div>
-              ) : null}
-
-              {forgotView === "email" ? (
-                <div className="space-y-3">
-                  <p className="text-sm text-muted-foreground">
-                    We’ll send instructions to the account email above.
-                  </p>
                 </div>
               ) : null}
 

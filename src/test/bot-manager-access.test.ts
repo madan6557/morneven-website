@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { canAccessBotManager } from "@/lib/pl";
+import { canAccessBotManager, canAccessOwnedBotManager } from "@/lib/pl";
+
+describe("owned bot manager access", () => {
+  it("starts at PL3 for active member accounts", () => {
+    expect(canAccessOwnedBotManager(1, "personel")).toBe(false);
+    expect(canAccessOwnedBotManager(2, "personel")).toBe(false);
+    expect(canAccessOwnedBotManager(3, "personel")).toBe(true);
+    expect(canAccessOwnedBotManager(7, "author")).toBe(true);
+    expect(canAccessOwnedBotManager(3, "guest")).toBe(false);
+  });
+});
 
 describe("bot manager access", () => {
   it("allows PL7 author and admin", () => {

@@ -11,8 +11,8 @@ import "./layout.css";
 
 export type LayoutContext = { documents?: ReactNode; metadata?: ReactNode; percent?: number };
 export const surface = "rounded-lg border border-border bg-card p-4 sm:p-5";
-export const input = "min-w-0 w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground";
-export const label = "grid min-w-0 gap-1.5 text-sm font-medium";
+export const input = "min-h-11 min-w-0 w-full max-w-full rounded-md border border-input bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground sm:min-h-10 sm:text-sm dark:[color-scheme:dark] [&:is(select)]:text-ellipsis [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:text-base";
+export const label = "grid min-w-0 max-w-full gap-1.5 text-sm font-medium";
 
 function Carousel({ items }: { items: Asset[] }) {
   const [index, setIndex] = useState(0);
@@ -54,7 +54,7 @@ function RenderBlock({ block, context }: { block: Block; context?: LayoutContext
     case "callout":
       return <div className={block.type === "callout" ? "space-y-2 border-l-2 border-primary pl-4" : "space-y-2"}>
         {block.title && <h2 className="font-heading text-xl font-semibold">{block.title}</h2>}
-        {block.body && <p className="max-w-prose whitespace-pre-wrap text-sm leading-7 text-foreground/90">{block.body}</p>}
+        {block.body && <p className="max-w-prose whitespace-pre-wrap leading-7 text-foreground">{block.body}</p>}
       </div>;
     case "image":
     case "video": {

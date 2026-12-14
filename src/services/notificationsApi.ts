@@ -71,14 +71,14 @@ function ensureRealtimeBridge() {
   );
 }
 
-export async function listNotifications(_recipient: string): Promise<AppNotification[]> {
+export async function listNotifications(_recipient: string, limit?: number): Promise<AppNotification[]> {
   return unwrapPageItems(
-    await apiRequest<AppNotification[] | BackendPage<AppNotification>>("/notifications"),
+    await apiRequest<AppNotification[] | BackendPage<AppNotification>>(limit === undefined ? "/notifications" : "/notifications?limit=" + limit),
   );
 }
 
-export async function listNotificationsRemote(recipient: string): Promise<AppNotification[]> {
-  return listNotifications(recipient);
+export async function listNotificationsRemote(recipient: string, limit?: number): Promise<AppNotification[]> {
+  return listNotifications(recipient, limit);
 }
 
 export async function unreadCount(_recipient: string): Promise<number> {

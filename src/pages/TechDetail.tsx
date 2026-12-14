@@ -197,6 +197,7 @@ export default function TechDetail() {
 
         <div className="mecha-line" />
         <DiscussionSection
+          authorshipTarget={{ entityType: "technology", entityId: tech.id }}
           comments={discussion}
           onAddComment={handleAddComment}
           onAddReply={handleAddReply}

@@ -8,6 +8,7 @@ import { accentBorder, accentSurface, accentText } from "@/lib/themeColor";
 import { canModerateDiscussions } from "@/lib/pl";
 import { useValidationDialog } from "@/components/ui/validation-dialog";
 import { isDesktopApp } from "@/services/desktop/runtime";
+import { ContentAuthorshipPanel, useContentAuthorship, type AuthorshipTarget } from "@/components/ContentAuthorship";
 
 interface Props {
   comments: DiscussionComment[];
@@ -20,6 +21,7 @@ interface Props {
   accentColor?: string;
   commentLimit?: number;
   replyLimit?: number;
+  authorshipTarget?: AuthorshipTarget;
 }
 
 export default function DiscussionSection({
@@ -33,9 +35,11 @@ export default function DiscussionSection({
   accentColor,
   commentLimit = 10,
   replyLimit = 5,
+  authorshipTarget,
 }: Props) {
   const { role, username, personnelLevel, track } = useAuth();
   const validation = useValidationDialog();
+  const authorship = useContentAuthorship(authorshipTarget);
   const [newComment, setNewComment] = useState("");
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
@@ -46,7 +50,7 @@ export default function DiscussionSection({
   const [replyCursorByComment, setReplyCursorByComment] = useState<Record<string, number>>({});
 
   const authorName = username || (role === "guest" ? "Guest" : "User");
-  const canComment = role !== "guest";
+  const canComment = role !== "guest" && (!authorshipTarget || Boolean(authorship.data?.interactionsEnabled));
   const canModerate = canModerateDiscussions(personnelLevel, track);
 
   const isOwner = (author: string) => author.toLowerCase() === (username || "").toLowerCase();
@@ -145,6 +149,7 @@ export default function DiscussionSection({
     setCommentCursor((current) => Math.max(commentLimit, Math.min(current, sortedComments.length)));
   }, [commentLimit, sortedComments.length]);
 
+  if (authorshipTarget && !authorship.data?.interactionsEnabled) return <ContentAuthorshipPanel target={authorshipTarget} />;
   if (isDesktopApp) return null;
 
   return (

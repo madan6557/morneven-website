@@ -122,6 +122,7 @@ function normalizeRoleForLevel(
 }
 
 function roleBadgeLabel(person: PersonnelUser) {
+  if (person.isBot) return "Bot";
   if (person.level >= PL_FULL_AUTHORITY && person.role === "author") return "Author";
   if (person.level >= PL_FULL_AUTHORITY && person.role === "admin") return "Admin";
   if (person.role === "guest") return "Guest";

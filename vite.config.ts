@@ -71,7 +71,13 @@ export default defineConfig(({ mode }) => ({
     chunkSizeWarningLimit: 650,
     rolldownOptions: {
       output: {
-        codeSplitting: true,
+        codeSplitting: {
+          groups: [
+            // Only group dependencies already required at startup. Route-only
+            // libraries such as charts and animation keep their lazy boundary.
+            { name: "startup-vendor", test: /[\\/]node_modules[\\/]/, tags: ["$initial"] },
+          ],
+        },
       },
     },
   },

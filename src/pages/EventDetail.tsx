@@ -222,6 +222,7 @@ export default function EventDetail() {
 
         <div className="mecha-line" />
         <DiscussionSection
+          authorshipTarget={{ entityType: "event", entityId: item.id }}
           comments={discussion}
           onAddComment={handleAddComment}
           onAddReply={handleAddReply}

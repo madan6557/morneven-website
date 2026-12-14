@@ -1,6 +1,5 @@
-import { useMemo, useState } from "react";
-import * as Lucide from "lucide-react";
-const { Filter, Tag, X, Zap } = Lucide;
+import { lazy, Suspense, useMemo, useState } from "react";
+import { Filter, Tag, X, Zap } from "lucide-react";
 import { SKILL_FEATURE_CATEGORIES, type Feature, type Skill, type SkillFeatureCategory, type SkillRestriction } from "@/types";
 import { AttributeBadge, RichDescription } from "./AttributeBadge";
 import {
@@ -13,14 +12,7 @@ import { AuthenticatedImage } from "./AuthenticatedImage";
 import { cn } from "@/lib/utils";
 import { accentBorder, accentMuted, accentSurface, accentText, themedHslBorder, themedHslColor, themedHslSurface } from "@/lib/themeColor";
 
-function resolveIcon(name?: string) {
-  if (!name) return Zap;
-  const component = (Lucide as unknown as Record<string, unknown>)[name];
-  if (typeof component === "function" || typeof component === "object") {
-    return component as typeof Zap;
-  }
-  return Zap;
-}
+const NamedSkillIcon = lazy(() => import("./SkillIconLibrary").then(module => ({ default: module.NamedSkillIcon })));
 
 function isImageSource(value?: string) {
   if (!value) return false;
@@ -58,10 +50,10 @@ interface SkillCardProps {
 }
 
 export function SkillCard({ item, accent, variant = "skill" }: SkillCardProps) {
-  const Icon = resolveIcon(item.icon);
   const hasImageIcon = isImageSource(item.icon);
   const hue = item.color || accent || "hsl(var(--primary))";
   const readableHue = accentText(hue);
+  const iconProps = { className: "h-6 w-6 sm:h-7 sm:w-7", style: { color: readableHue }, "aria-hidden": true } as const;
   const softBorder = accentBorder(hue);
   const softSurface = accentSurface(hue);
   const mutedHue = accentMuted(hue);
@@ -133,8 +125,10 @@ export function SkillCard({ item, accent, variant = "skill" }: SkillCardProps) {
               alt={variant === "skill" ? skill?.name || "skill icon" : feature?.title || "feature icon"}
               className="h-7 w-7 sm:h-8 sm:w-8 object-contain"
             />
+          ) : item.icon && item.icon !== "Zap" ? (
+            <Suspense fallback={<Zap {...iconProps} />}><NamedSkillIcon name={item.icon} {...iconProps} /></Suspense>
           ) : (
-            <Icon className="h-6 w-6 sm:h-7 sm:w-7" style={{ color: readableHue }} aria-hidden />
+            <Zap {...iconProps} />
           )}
         </div>
 

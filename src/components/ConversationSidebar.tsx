@@ -73,7 +73,7 @@ export function ConversationSidebar({
         </div>
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder={mobile ? "Search channels" : "Search channels or members"} className={cn("border-border/70 bg-background/40 pl-9", mobile ? "h-9 text-sm" : "h-10 text-sm")} />
+          <Input value={query} onChange={(event) => onQueryChange(event.target.value)} aria-label="Cari percakapan" placeholder={mobile ? "Search channels" : "Search channels or members"} className={cn("border-border/70 bg-background/40 pl-9", mobile ? "h-9 text-sm" : "h-10 text-sm")} />
         </div>
         {mobile && onOpenInvites && (
           <Button type="button" variant="ghost" onClick={onOpenInvites} className="h-8 w-full justify-start gap-2 px-2 text-[10px] font-display tracking-wider">
@@ -90,7 +90,7 @@ export function ConversationSidebar({
             const unread = unreadCounts[conversation.id] ?? 0;
             const activeCount = conversation.members.filter((member) => member.status === "active").length;
             return (
-              <button key={conversation.id} type="button" onClick={() => onSelect(conversation.id)} className={cn("w-full rounded-sm border px-3 py-2.5 text-left transition-colors", activeId === conversation.id ? "border-primary/55 bg-primary/10 text-primary shadow-[inset_3px_0_0_hsl(var(--primary))]" : "border-border/70 bg-background/30 text-foreground hover:bg-muted/60")}>
+              <button key={conversation.id} type="button" aria-current={activeId === conversation.id ? "true" : undefined} onClick={() => onSelect(conversation.id)} className={cn("w-full rounded-sm border px-3 py-2.5 text-left transition-colors", activeId === conversation.id ? "border-primary/55 bg-primary/10 text-primary shadow-[inset_3px_0_0_hsl(var(--primary))]" : "border-border/70 bg-background/30 text-foreground hover:bg-muted/60")}>
                 <div className="flex items-start gap-3">
                   <div className={cn("mt-0.5 rounded-sm border p-1.5", activeId === conversation.id ? "border-primary/45 bg-primary/10" : "border-border/70 bg-background/50")}><Icon className="h-3.5 w-3.5" /></div>
                   <div className="min-w-0 flex-1 space-y-1">
