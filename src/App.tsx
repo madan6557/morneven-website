@@ -5,11 +5,12 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ValidationDialogProvider } from "@/components/ui/validation-dialog";
-import { AuthProvider } from "@/contexts/AuthContext";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { useWorkspaceUserId, workspaceQueryKey } from "@/features/workspace/session";
 import { AuthorRoute } from "@/components/AuthorRoute";
 import { DesktopWorkspaceGate } from "@/components/DesktopWorkspaceGate";
 import { applyTheme, resolveInitialTheme } from "@/lib/theme";
+import { canAccessBotManager } from "@/lib/pl";
 import { isDesktopApp, isDesktopPathAllowed } from "@/services/desktop/runtime";
 
 const queryClient = new QueryClient();
@@ -49,6 +50,13 @@ const OwnedBotManagerPage = lazy(() => import("./pages/OwnedBotManagerPage"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService"));
 const NotFound = lazy(() => import("./pages/NotFound"));
+
+function BotManagerRoute() {
+  const { isAuthenticated, personnelLevel, role } = useAuth();
+  return isAuthenticated && canAccessBotManager(personnelLevel, role)
+    ? <BotManagerPage />
+    : <OwnedBotManagerPage />;
+}
 
 function RouteFallback() {
   return (
@@ -128,7 +136,8 @@ function App() {
                   <Route path="/news/:id" element={<NewsDetail />} />
                   <Route path="/management" element={<ManagementPage />} />
                   <Route path="/chat" element={<ChatPage />} />
-                  <Route path="/bot-manager" element={<OwnedBotManagerPage />} />
+                  <Route path="/bot-manager" element={<BotManagerRoute />} />
+                  <Route path="/bot-manager/runtimes" element={<OwnedBotManagerPage />} />
                   <Route path="/bot-manager/legacy" element={<BotManagerPage />} />
                 </Route>
                 <Route path="*" element={<NotFound />} />

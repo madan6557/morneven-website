@@ -10,6 +10,7 @@ interface TagInputProps {
   readOnly?: boolean;
   className?: string;
   inputClassName?: string;
+  isTagInactive?: (tag: string) => boolean;
 }
 
 const splitTagText = (text: string) =>
@@ -38,6 +39,7 @@ export function TagInput({
   readOnly = false,
   className,
   inputClassName,
+  isTagInactive,
 }: TagInputProps) {
   const [draft, setDraft] = useState("");
   const tags = dedupeTags(value.filter((item) => typeof item === "string" && item.trim()).map((item) => item.trim()));
@@ -65,24 +67,36 @@ export function TagInput({
         className,
       )}
     >
-      {tags.map((tag) => (
-        <span
-          key={tag}
-          className="inline-flex max-w-full items-center gap-1 rounded-sm border border-primary/40 bg-primary/10 px-2 py-1 text-[11px] font-display uppercase tracking-[0.08em] text-primary"
-        >
-          <span className="truncate">{tag}</span>
-          {!locked && (
-            <button
-              type="button"
-              onClick={() => removeTag(tag)}
-              className="text-primary/70 transition-colors hover:text-primary"
-              aria-label={`Remove ${tag}`}
-            >
-              <X className="h-3 w-3" />
-            </button>
-          )}
-        </span>
-      ))}
+      {tags.map((tag) => {
+        const inactive = Boolean(isTagInactive?.(tag));
+        return (
+          <span
+            key={tag}
+            title={inactive ? "Inactive while Owner Only is enabled" : undefined}
+            className={cn(
+              "inline-flex max-w-full items-center gap-1 rounded-sm border px-2 py-1 text-[11px] font-display uppercase tracking-[0.08em] transition-opacity",
+              inactive
+                ? "border-border/60 bg-muted/35 text-muted-foreground/55 line-through"
+                : "border-primary/40 bg-primary/10 text-primary",
+            )}
+          >
+            <span className="truncate">{tag}</span>
+            {!locked && (
+              <button
+                type="button"
+                onClick={() => removeTag(tag)}
+                className={cn(
+                  "transition-colors",
+                  inactive ? "text-muted-foreground/55 hover:text-foreground" : "text-primary/70 hover:text-primary",
+                )}
+                aria-label={`Remove ${tag}`}
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </span>
+        );
+      })}
       {!locked && (
         <input
           value={draft}
