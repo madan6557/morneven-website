@@ -34,8 +34,8 @@ import {
   PERSONNEL_LEVELS,
   PERSONNEL_TRACKS,
   PL_FULL_AUTHORITY,
+  canAccessOwnedBotManager,
   canAccessSecurityConsole,
-  canAccessBotManager,
   canManagePersonnel,
   canEnterAuthorPanel,
   type PersonnelLevel,
@@ -90,7 +90,7 @@ const navItems: NavItem[] = [
     title: "Bot Manager",
     url: "/bot-manager",
     icon: Bot,
-    visible: ({ role, level }) => canAccessBotManager(level, role),
+    visible: ({ role, level, isAuthenticated }) => isAuthenticated && canAccessOwnedBotManager(level, role),
   },
   {
     title: "Author Panel",

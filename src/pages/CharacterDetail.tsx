@@ -403,6 +403,7 @@ export default function CharacterDetail() {
             {/* Discussion Section - standalone, outside tabs */}
             <div className="space-y-4 pt-6">
               <DiscussionSection
+                authorshipTarget={{ entityType: "character", entityId: char.id }}
                 comments={discussion}
                 onAddComment={handleAddComment}
                 onAddReply={handleAddReply}

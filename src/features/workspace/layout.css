@@ -1,3 +1,16 @@
+.workspace-editor {
+  container: workspace-editor / inline-size;
+  overflow-wrap: anywhere;
+}
+.workspace-editor :where(button, input, select, textarea, summary, a, [tabindex]) {
+  scroll-margin-block: 4rem 5.5rem;
+}
+.workspace-tabs { display: none; }
+@container workspace-editor (min-width: 45rem) {
+  .workspace-tabs { display: flex; }
+  .workspace-switcher { display: none; }
+}
+
 .builder-layout { container: builder-layout / inline-size; min-width: 0; }
 .builder-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: .875rem; align-items: start; }
 .builder-section > * { min-width: 0; overflow-wrap: anywhere; }

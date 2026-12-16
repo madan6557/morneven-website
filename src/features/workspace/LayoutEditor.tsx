@@ -1,14 +1,27 @@
 import { useEffect, useId, useRef, useState, type DragEvent } from "react";
-import { ArrowDown, ArrowUp, Copy, GripVertical, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, AlignLeft, ChevronDown, Copy, Eye, FileText, GripVertical, Image, Images, List, MessageSquare, MousePointerClick, Pencil, Plus, ChartNoAxesColumn, Trash2, Video } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { apiUpload } from "@/services/restClient";
 import { Button } from "@/components/ui/button";
-import { LayoutRenderer, input, label, surface, type LayoutContext } from "./LayoutRenderer";
+import { ActionPicker } from "./EditorControls";
+import { LayoutRenderer, input, label, type LayoutContext } from "./LayoutRenderer";
 import { uid, type Asset, type Block, type Layout, type LayoutSection } from "./types";
 
 const types = {
   text: "Text", callout: "Callout", image: "Image", video: "Video", carousel: "Carousel",
-  button: "Button", progress: "Progress bar", documents: "Documentation", metadata: "Metadata",
+  button: "Button", progress: "Progress bar", documents: "Documents", metadata: "Metadata",
 };
+const icons = {
+  text: AlignLeft, callout: MessageSquare, image: Image, video: Video, carousel: Images,
+  button: MousePointerClick, progress: ChartNoAxesColumn, documents: FileText, metadata: List,
+};
+function blockName(block: Block) {
+  if ("title" in block) return block.title.trim() || block.body.trim().slice(0, 100);
+  if ("label" in block) return block.label.trim();
+  if (block.type === "carousel" && block.items.length) return `${block.items.length} ${block.items.length === 1 ? "slide" : "slides"}`;
+  return "";
+}
+
 const previews = { Auto: 0, Phone: 360, Tablet: 820, Desktop: 1152 };
 type MediaFolder = "projects" | "lore" | "gallery" | "news";
 type LinkChoice = { title: string; url: string };
@@ -39,7 +52,7 @@ function AssetInputs({ asset, onChange, upload }: { asset: Asset; onChange: (val
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
-  return <fieldset disabled={busy} className="grid gap-2 sm:grid-cols-2">
+  return <fieldset disabled={busy} className="grid min-w-0 gap-3 sm:grid-cols-2">
     <label className={label}>URL <input className={input} value={asset.url} onChange={(event) => onChange({ ...asset, url: event.target.value })} maxLength={3000} /></label>
     <label className={label}>Label <input className={input} value={asset.label} onChange={(event) => onChange({ ...asset, label: event.target.value })} maxLength={200} /></label>
     {upload && <label className={label + " sm:col-span-2"}>{busy ? "Uploading…" : "Upload media"}
@@ -110,8 +123,20 @@ export function LayoutEditor({ document, onChange, context, allowProgress = fals
   const [preset, setPreset] = useState<Preset>("Auto");
   const [preview, setPreview] = useState(false);
   const [selected, setSelected] = useState("");
-  const [type, setType] = useState<Block["type"]>("text");
+
+  const expandedRow = useRef<HTMLDivElement>(null);
   const dragKey = useId();
+  const firstField = () => expandedRow.current?.querySelector<HTMLElement>("input:not([type=checkbox]), textarea, select, [data-block-fields] button")
+    ?? expandedRow.current?.querySelector<HTMLElement>("button[aria-expanded]") ?? null;
+
+  useEffect(() => {
+    const row = expandedRow.current;
+    if (!row) return;
+    const bounds = row.getBoundingClientRect();
+    if (bounds.top < 56 || bounds.bottom > window.innerHeight - 84) {
+      row.scrollIntoView?.({ block: "start" });
+    }
+  }, [selected, preview]);
   const updateSection = (id: string, update: (section: LayoutSection) => LayoutSection) =>
     onChange({ ...document, sections: document.sections.map((section) => section.id === id ? update(section) : section) });
   function move(from: string, blockId: string, to: string, beforeId?: string) {
@@ -139,12 +164,29 @@ export function LayoutEditor({ document, onChange, context, allowProgress = fals
     [next[index], next[index + offset]] = [next[index + offset], next[index]];
     onChange({ ...document, sections: next });
   }
+  function addBlock(section?: LayoutSection) {
+    return <ActionPicker label="Add block" grid primary={!section?.blocks.length} disabled={section && section.blocks.length >= 60}
+      actions={(Object.keys(types) as Block["type"][])
+        .filter((key) => (key !== "documents" && key !== "metadata") || entries.includes(key))
+        .map((key) => ({
+          title: types[key], icon: icons[key], focusAfter: firstField, run: () => {
+            const block = newBlock(key);
+            setSelected(block.id);
+            if (section) updateSection(section.id, (value) => ({ ...value, blocks: [...value.blocks, block] }));
+            else onChange({ ...document, sections: [{ id: uid(), columns: 1, blocks: [block] }] });
+          },
+        }))}>
+      <Plus /> Add block
+    </ActionPicker>;
+  }
   return <div className="space-y-4">
-    <div className="flex flex-wrap items-center gap-2">
-      <Button type="button" size="sm" variant={preview ? "outline" : "default"} onClick={() => setPreview(false)}>Edit layout</Button>
-      <Button type="button" size="sm" variant={preview ? "default" : "outline"} onClick={() => setPreview(true)}>Preview</Button>
-      {preview && <label className="flex flex-wrap items-center gap-2 text-sm">Preview width
-        <select aria-label="Preview width" className={input + " w-auto"} value={preset} onChange={(event) => setPreset(event.target.value as Preset)}>
+    <div className="flex flex-wrap items-center gap-3">
+      <div role="group" aria-label="Layout mode" className="inline-flex rounded-lg bg-muted p-1">
+        <Button type="button" size="sm" className="min-h-10" aria-pressed={!preview} variant={preview ? "ghost" : "outline"} onClick={() => setPreview(false)}><Pencil /> Edit layout</Button>
+        <Button type="button" size="sm" className="min-h-10" aria-pressed={preview} variant={preview ? "outline" : "ghost"} onClick={() => setPreview(true)}><Eye /> Preview</Button>
+      </div>
+      {preview && <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm">Preview width
+        <select aria-label="Preview width" className={input + " sm:w-auto"} value={preset} onChange={(event) => setPreset(event.target.value as Preset)}>
           {Object.entries(previews).map(([key, width]) => <option value={key} key={key}>{width ? `${key} · ${width}px` : "Fit available space"}</option>)}
         </select>
       </label>}
@@ -157,50 +199,69 @@ export function LayoutEditor({ document, onChange, context, allowProgress = fals
         </div>
       </div>
     ) : <>
-      {document.sections.map((section, index) => <section key={section.id} className={surface + " space-y-3"} onDragOver={(event) => event.preventDefault()} onDrop={(event) => handleDrop(event, section.id)}>
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="mr-auto text-base font-semibold">Section {index + 1}</h3>
-          <label className="flex items-center gap-2 text-sm">Columns
-            <select className={input + " w-auto"} value={section.columns} onChange={(event) => updateSection(section.id, (value) => ({ ...value, columns: Number(event.target.value) as 1 | 2 | 3 }))}>
-              <option value={1}>1</option><option value={2}>2</option><option value={3}>3</option>
-            </select>
-          </label>
-          <Button type="button" size="icon" variant="ghost" aria-label="Move section up" disabled={index === 0} onClick={() => sectionOrder(index, -1)}><ArrowUp /></Button>
-          <Button type="button" size="icon" variant="ghost" aria-label="Move section down" disabled={index === document.sections.length - 1} onClick={() => sectionOrder(index, 1)}><ArrowDown /></Button>
-          <Button type="button" size="icon" variant="ghost" aria-label="Remove section" onClick={() => onChange({ ...document, sections: document.sections.filter((value) => value.id !== section.id) })}><Trash2 /></Button>
+      {!document.sections.length && <div className="flex flex-col items-center gap-4 rounded-lg border border-dashed bg-card px-4 py-9">
+        <p className="font-medium">Start with a block</p>
+        {addBlock()}
+      </div>}
+      {document.sections.map((section, index) => <section key={section.id} className="space-y-3 rounded-lg border bg-card p-3 sm:space-y-4 sm:p-5" onDragOver={(event) => event.preventDefault()} onDrop={(event) => handleDrop(event, section.id)}>
+        <div className="flex flex-wrap items-center gap-1 sm:gap-3">
+          <h3 className="mr-auto font-semibold">Section {index + 1}</h3>
+          <select aria-label={`Columns in section ${index + 1}`} className={cn(input, "w-auto px-2 text-sm")} value={section.columns}
+            onChange={(event) => updateSection(section.id, (value) => ({ ...value, columns: Number(event.target.value) as 1 | 2 | 3 }))}>
+            <option value={1}>1 column</option><option value={2}>2 columns</option><option value={3}>3 columns</option>
+          </select>
+          <ActionPicker label={`Section ${index + 1} actions`} actions={[
+            { title: "Move section up", icon: ArrowUp, disabled: index === 0, run: () => sectionOrder(index, -1) },
+            { title: "Move section down", icon: ArrowDown, disabled: index === document.sections.length - 1, run: () => sectionOrder(index, 1) },
+            { title: "Remove section", icon: Trash2, destructive: true, run: () => {
+              if (section.blocks.length && !window.confirm(`Remove section ${index + 1} and its blocks?`)) return;
+              onChange({ ...document, sections: document.sections.filter((value) => value.id !== section.id) });
+            } },
+          ]} />
         </div>
-        {section.blocks.map((block, position) => <div className="min-w-0 rounded-md border bg-background" key={block.id}
-          onDragOver={(event) => event.preventDefault()} onDrop={(event) => handleDrop(event, section.id, block.id)}>
-          <div className="flex flex-wrap items-center gap-1 p-2">
-            <span draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", [dragKey, section.id, block.id].join("|"))} className="hidden cursor-grab p-1 text-muted-foreground sm:block" aria-hidden><GripVertical className="size-4" /></span>
-            <button type="button" aria-expanded={selected === block.id} className="min-h-10 min-w-0 flex-1 break-words px-1 text-left text-sm font-medium" onClick={() => setSelected(selected === block.id ? "" : block.id)}>{types[block.type]}{"title" in block && block.title ? " · " + block.title : ""}</button>
-            <Button type="button" size="icon" variant="ghost" aria-label="Move block up" disabled={position === 0} onClick={() => move(section.id, block.id, section.id, section.blocks[position - 1]?.id)}><ArrowUp /></Button>
-            <Button type="button" size="icon" variant="ghost" aria-label="Move block down" disabled={position === section.blocks.length - 1} onClick={() => move(section.id, block.id, section.id, section.blocks[position + 2]?.id)}><ArrowDown /></Button>
-            <Button type="button" size="icon" variant="ghost" aria-label="Duplicate block" disabled={section.blocks.length >= 60} onClick={() => updateSection(section.id, (value) => ({ ...value, blocks: [...value.blocks.slice(0, position + 1), { ...block, id: uid() }, ...value.blocks.slice(position + 1)] }))}><Copy /></Button>
-            <Button type="button" size="icon" variant="ghost" aria-label="Remove block" onClick={() => updateSection(section.id, (value) => ({ ...value, blocks: value.blocks.filter((item) => item.id !== block.id) }))}><Trash2 /></Button>
-          </div>
-          {selected === block.id && <div className="space-y-3 border-t p-3">
-            <BlockFields block={block} allowProgress={allowProgress} mediaFolder={mediaFolder} linkChoices={linkChoices} onChange={(next) => updateSection(section.id, (value) => ({ ...value, blocks: value.blocks.map((item) => item.id === block.id ? next : item) }))} />
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={block.wide} onChange={(event) => updateSection(section.id, (value) => ({ ...value, blocks: value.blocks.map((item) => item.id === block.id ? { ...block, wide: event.target.checked } : item) }))} /> Full row</label>
-              {document.sections.length > 1 && <label className="flex flex-wrap items-center gap-2 text-sm">Move to
-                <select className={input + " w-auto"} value={section.id} onChange={(event) => move(section.id, block.id, event.target.value)}>
-                  {document.sections.map((item, i) => <option key={item.id} value={item.id} disabled={item.id !== section.id && item.blocks.length >= 60}>Section {i + 1}</option>)}
-                </select>
-              </label>}
+        {section.blocks.map((block, position) => {
+          const Icon = icons[block.type];
+          const name = blockName(block);
+          const expanded = selected === block.id;
+          return <div ref={expanded ? expandedRow : null} className={`min-w-0 scroll-mt-16 rounded-md border bg-background ${expanded ? "border-primary/60" : ""}`} key={block.id}
+            onDragOver={(event) => event.preventDefault()} onDrop={(event) => handleDrop(event, section.id, block.id)}>
+            <div className="flex items-center gap-1 px-1.5 py-1 sm:px-2">
+              <span draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", [dragKey, section.id, block.id].join("|"))} className="hidden cursor-grab p-1 text-muted-foreground sm:block" aria-hidden><GripVertical className="size-4" /></span>
+              <button type="button" aria-expanded={expanded} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted sm:gap-3" onClick={() => setSelected(expanded ? "" : block.id)}>
+                <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <span className="min-w-0 flex-1 text-sm font-medium">
+                  <span className="block truncate">{name || types[block.type]}</span>
+                  {name && <span className="block text-[13px] font-normal text-muted-foreground">{types[block.type]}</span>}
+                </span>
+                <ChevronDown aria-hidden className={`size-4 shrink-0 text-muted-foreground ${expanded ? "rotate-180" : ""}`} />
+              </button>
+              <ActionPicker label={`Block actions for ${name || types[block.type]}`} actions={[
+                { title: "Move block up", icon: ArrowUp, disabled: !position, run: () => move(section.id, block.id, section.id, section.blocks[position - 1]?.id) },
+                { title: "Move block down", icon: ArrowDown, disabled: position === section.blocks.length - 1, run: () => move(section.id, block.id, section.id, section.blocks[position + 2]?.id) },
+                { title: "Duplicate block", icon: Copy, focusAfter: firstField, disabled: section.blocks.length >= 60, run: () => {
+                  const copy = { ...block, id: uid() };
+                  updateSection(section.id, (value) => ({ ...value, blocks: [...value.blocks.slice(0, position + 1), copy, ...value.blocks.slice(position + 1)] }));
+                  setSelected(copy.id);
+                } },
+                { title: "Remove block", icon: Trash2, destructive: true, run: () => {
+                  if (window.confirm("Remove this block?")) updateSection(section.id, (value) => ({ ...value, blocks: value.blocks.filter((item) => item.id !== block.id) }));
+                } },
+              ]} />
             </div>
-          </div>}
-        </div>)}
-        <div className="flex flex-wrap items-end gap-2">
-          <label className={label}>Block type <select aria-label="Block type" className={input} value={type} onChange={(event) => setType(event.target.value as Block["type"])}>
-            {Object.entries(types).filter(([kind]) => !["documents", "metadata"].includes(kind) || entries.includes(kind as "documents" | "metadata")).map(([kind, title]) => <option key={kind} value={kind}>{title}</option>)}
-          </select></label>
-          <Button type="button" variant="outline" disabled={section.blocks.length >= 60} onClick={() => {
-            const block = newBlock(type);
-            setSelected(block.id);
-            updateSection(section.id, (value) => ({ ...value, blocks: [...value.blocks, block] }));
-          }}><Plus /> Add block</Button>
-        </div>
+            {expanded && <div data-block-fields className="space-y-4 border-t p-3 sm:p-5">
+              <BlockFields block={block} allowProgress={allowProgress} mediaFolder={mediaFolder} linkChoices={linkChoices} onChange={(next) => updateSection(section.id, (value) => ({ ...value, blocks: value.blocks.map((item) => item.id === block.id ? next : item) }))} />
+              {(section.columns > 1 || document.sections.length > 1) && <div className="flex flex-wrap items-center gap-3">
+                {section.columns > 1 && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-primary" checked={block.wide} onChange={(event) => updateSection(section.id, (value) => ({ ...value, blocks: value.blocks.map((item) => item.id === block.id ? { ...block, wide: event.target.checked } : item) }))} /> Full row</label>}
+                {document.sections.length > 1 && <label className="flex flex-wrap items-center gap-2 text-sm">Move to
+                  <select className={cn(input, "w-auto")} value={section.id} onChange={(event) => move(section.id, block.id, event.target.value)}>
+                    {document.sections.map((item, i) => <option key={item.id} value={item.id} disabled={item.id !== section.id && item.blocks.length >= 60}>Section {i + 1}</option>)}
+                  </select>
+                </label>}
+              </div>}
+            </div>}
+          </div>;
+        })}
+        {addBlock(section)}
       </section>)}
       <Button type="button" variant="outline" disabled={document.sections.length >= 32} onClick={() => onChange({ ...document, sections: [...document.sections, { id: uid(), columns: 1, blocks: [] }] })}><Plus /> Add section</Button>
     </>}

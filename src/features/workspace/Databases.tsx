@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { ChevronRight, Columns3, Plus, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ActionPicker } from "./EditorControls";
 import { input, label, surface } from "./LayoutRenderer";
-import { resourceKey, resourceUrl, uid, type Calculation, type CatalogItem, type Cell, type Database, type Field, type FieldKind, type RecordRow, type Resource, type View, type ViewKind, type WorkItem } from "./types";
+import { resourceKey, resourceUrl, statuses, uid, type Calculation, type CatalogItem, type Cell, type Database, type Field, type FieldKind, type RecordRow, type Resource, type View, type ViewKind, type WorkItem } from "./types";
 
 const fieldKinds: FieldKind[] = ["text", "number", "date", "select", "checkbox", "relation", "rollup", "formula"];
 const viewKinds: ViewKind[] = ["table", "board", "list", "calendar", "timeline", "gallery"];
@@ -17,7 +18,7 @@ export function RelationPicker({ value, catalog, onChange, multiple = true }: { 
   const labels = new Map(catalog.map((item) => [resourceKey(item.reference), item.title]));
   const findings = catalog.filter((item) => !selected.has(resourceKey(item.reference)) && (item.title + " " + item.group).toLowerCase().includes(query.toLowerCase())).slice(0, 30);
   return <div className="space-y-2">
-    <div className="flex flex-wrap gap-2">{value.map((ref) => <Button key={resourceKey(ref)} type="button" size="sm" variant="outline" className="max-w-full whitespace-normal" onClick={() => onChange(value.filter((item) => resourceKey(item) !== resourceKey(ref)))}>{labels.get(resourceKey(ref)) ?? "Unavailable"} ×</Button>)}</div>
+    <div className="flex flex-wrap gap-2">{value.map((ref) => <Button key={resourceKey(ref)} type="button" size="sm" variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal [overflow-wrap:anywhere]" onClick={() => onChange(value.filter((item) => resourceKey(item) !== resourceKey(ref)))}>{labels.get(resourceKey(ref)) ?? "Unavailable"} ×</Button>)}</div>
     <input type="search" className={input} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search related items" aria-label="Search related items" />
     <select className={input} value="" aria-label="Add a relation" onChange={(event) => {
       const match = findings.find((item) => resourceKey(item.reference) === event.target.value);
@@ -84,15 +85,15 @@ function FieldInput({ field, value, catalog, onChange }: { field: Field; value: 
   return <label className={label}>{field.name}<input className={input} type={field.kind} maxLength={4000} step="any" value={typeof value === "string" || typeof value === "number" ? value : ""} onChange={(e) => onChange(e.target.value === "" ? undefined : field.kind === "number" ? e.target.valueAsNumber : e.target.value)} /></label>;
 }
 
-function ViewSettings({ view, fields, onChange }: { view: View; fields: Field[]; onChange: (entry: View) => void }) {
+function ViewSettings({ view, fields, remove, onChange }: { view: View; fields: Field[]; remove?: () => void; onChange: (entry: View) => void }) {
   function selector(title: string, key: "groupBy" | "dateField" | "endDateField" | "sortField" | "filterField", options: Field[]) {
     return <label className={label}>{title}<select className={input} value={view[key] ?? ""} onChange={(e) => onChange({ ...view, [key]: e.target.value || undefined })}>
       <option value="">None</option>{options.map((field) => <option value={field.id} key={field.id}>{field.name}</option>)}
     </select></label>;
   }
   const dates = fields.filter((field) => field.kind === "date");
-  return <details className="rounded-md border p-3">
-    <summary className="cursor-pointer font-medium">View options</summary>
+  return <details className="border-b pb-2">
+    <summary className="cursor-pointer py-2.5 text-sm font-medium">View options{view.filterField && view.filterValue && " · Filtered"}</summary>
     <div className="mt-3 grid gap-3 sm:grid-cols-2">
       <label className={label}>View name <input className={input} maxLength={150} value={view.title} onChange={(e) => onChange({ ...view, title: e.target.value })} /></label>
       <label className={label}>Display <select className={input} value={view.kind} onChange={(e) => onChange({ ...view, kind: e.target.value as ViewKind })}>{viewKinds.map((kind) => <option key={kind}>{kind}</option>)}</select></label>
@@ -104,6 +105,7 @@ function ViewSettings({ view, fields, onChange }: { view: View; fields: Field[];
       {selector("Filter by", "filterField", fields)}
       {view.filterField && <label className={label}>Contains <input className={input} value={view.filterValue} maxLength={100} onChange={(e) => onChange({ ...view, filterValue: e.target.value })} /></label>}
     </div>
+    {remove && <Button type="button" variant="ghost" size="sm" className="mt-2 text-destructive" onClick={remove}>Remove view</Button>}
   </details>;
 }
 
@@ -148,8 +150,10 @@ function TableView({ db, rows, catalog, open }: { db: Database; rows: RecordRow[
       </table>
     </div>
     <div className="workspace-table-cards space-y-2">{rows.map((row) => <article key={row.id} className={surface + " space-y-2"}>
-      <button type="button" className="break-words text-left font-semibold hover:underline" onClick={() => open(row)}>{row.title}</button>
-      <dl className="grid gap-2 text-sm">{db.fields.slice(0, 3).map((field) => <div className="grid grid-cols-2 gap-2 break-words" key={field.id}><dt className="text-muted-foreground">{field.name}</dt><dd><Value value={valueFor(field, row, catalog)} catalog={catalog} /></dd></div>)}</dl>
+      <button type="button" className="flex min-h-10 w-full items-center justify-between gap-3 break-words text-left font-semibold hover:underline" onClick={() => open(row)}>
+        {row.title}<ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      </button>
+      <dl className="grid gap-2 text-sm">{db.fields.filter((field) => textFor(valueFor(field, row, catalog), catalog)).slice(0, 3).map((field) => <div className="grid grid-cols-2 gap-2 break-words" key={field.id}><dt className="text-muted-foreground">{field.name}</dt><dd><Value value={valueFor(field, row, catalog)} catalog={catalog} /></dd></div>)}</dl>
     </article>)}</div>
   </div>;
 }
@@ -169,7 +173,7 @@ export function Databases({ data, tasks, catalog, onChange, projectId, initialId
       { id: "assignee", name: "Assignee", kind: "text", options: [] },
     ],
     views: viewKinds.map((kind) => ({ ...newView(kind), id: kind, groupBy: "status", dateField: kind === "timeline" ? "start" : "due", endDateField: "due" })),
-    records: tasks.map((task) => ({ id: task.id, title: task.title, cells: { status: task.status.replace(/_/g, " "), due: task.due, start: task.start, assignee: task.assignee } })),
+    records: tasks.map((task) => ({ id: task.id, title: task.title, cells: { status: statuses[task.status], due: task.due, start: task.start, assignee: task.assignee } })),
   }), [tasks]);
   const db = (selected === "tasks" ? builtIn : data.find((entry) => entry.id === selected)) ?? builtIn;
   const edit = db.id !== "tasks" && onChange;
@@ -194,18 +198,23 @@ export function Databases({ data, tasks, catalog, onChange, projectId, initialId
     };
     onChange?.([...data, entry]);
     setSelected(entry.id);
+    setSearch("");
+    setViewId("");
   };
 
   return <div className="space-y-4">
     <div className="flex flex-wrap items-end gap-2">
-      <label className={label}>Database <select aria-label="Database" className={input} value={db.id} onChange={(e) => { setSelected(e.target.value); setViewId(""); }}>
+      <label className={label + " flex-1 basis-40 sm:max-w-sm"}>Database <select aria-label="Database" className={input} value={db.id} onChange={(e) => { setSelected(e.target.value); setViewId(""); setSearch(""); }}>
         <option value="tasks">Project tasks</option>{data.map((entry) => <option value={entry.id} key={entry.id}>{entry.title}</option>)}
       </select></label>
-      {onChange && <><Button type="button" variant="outline" disabled={data.length >= 36} onClick={() => addDatabase(false)}><Plus /> Database</Button><Button type="button" variant="ghost" disabled={data.length >= 36} onClick={() => addDatabase(true)}>Use production template</Button></>}
-      {edit && <Button type="button" className="sm:ml-auto" onClick={() => open({ id: uid(), title: "", cells: {} })}><Plus /> Record</Button>}
+      {onChange && <ActionPicker label="New database" disabled={data.length >= 36} actions={[
+        { title: "Blank database", icon: Table2, run: () => addDatabase(false) },
+        { title: "Production tracker", icon: Columns3, run: () => addDatabase(true) },
+      ]}><Plus className="hidden sm:inline" /> <span>New<span className="hidden sm:inline"> database</span></span></ActionPicker>}
+      {edit && <Button type="button" className="sm:ml-auto" onClick={() => open({ id: uid(), title: "", cells: {} })}><Plus /> New record</Button>}
     </div>
-    {edit && <details className={surface}>
-      <summary className="cursor-pointer font-medium">Database properties</summary>
+    {edit && <details key={db.id} className="border-b pb-2">
+      <summary className="cursor-pointer py-2.5 text-sm font-medium">Database properties</summary>
       <div className="mt-3 space-y-3">
         <label className={label}>Name <input className={input} maxLength={150} value={db.title} onChange={(e) => replace({ ...db, title: e.target.value })} /></label>
         {db.fields.map((field) => {
@@ -245,19 +254,21 @@ export function Databases({ data, tasks, catalog, onChange, projectId, initialId
       </div>
     </details>}
     <div className="flex flex-wrap items-center gap-2">
-      {db.views.map((item) => <Button key={item.id} type="button" size="sm" variant={item.id === view.id ? "default" : "outline"} onClick={() => setViewId(item.id)}>{item.title}</Button>)}
-      {edit && <Button type="button" size="sm" variant="ghost" onClick={() => { const next = newView("table"); replace({ ...db, views: [...db.views, next] }); setViewId(next.id); }}><Plus /> View</Button>}
+      <select aria-label="Database view" value={view.id} className={input + " flex-1 basis-40 sm:max-w-56"} onChange={(event) => setViewId(event.target.value)}>
+        {db.views.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+      </select>
+      {edit && <Button type="button" className="min-h-11 px-2" variant="ghost" onClick={() => { const next = newView("table"); replace({ ...db, views: [...db.views, next] }); setViewId(next.id); }}><Plus /> New view</Button>}
       <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find records" aria-label="Find records" className={input + " sm:ml-auto sm:w-52"} />
     </div>
-    {edit && <div className="space-y-2">
-      <ViewSettings view={view} fields={db.fields} onChange={(next) => replace({ ...db, views: db.views.map((item) => item.id === view.id ? next : item) })} />
-      {db.views.length > 1 && <Button type="button" variant="ghost" size="sm" onClick={() => {
+    {edit && <ViewSettings key={view.id} view={view} fields={db.fields}
+      onChange={(next) => replace({ ...db, views: db.views.map((item) => item.id === view.id ? next : item) })}
+      remove={db.views.length > 1 ? () => {
+        if (!window.confirm("Remove this view? The records will stay in the database.")) return;
         replace({ ...db, views: db.views.filter((item) => item.id !== view.id) });
         setViewId("");
-      }}>Remove view</Button>}
-    </div>}
-    {rows.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No matching records.</p>}
-    {view.kind === "table" && <TableView db={db} rows={rows} catalog={index} open={open} />}
+      } : undefined} />}
+    {rows.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{db.records.length ? "No matching records." : "No records yet."}</p>}
+    {view.kind === "table" && rows.length > 0 && <TableView db={db} rows={rows} catalog={index} open={open} />}
     {view.kind === "board" && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {groups.map((group) => <section className={surface + " space-y-2"} key={group}>
         <h4 className="break-words text-sm font-semibold capitalize">{group}</h4>
@@ -265,7 +276,7 @@ export function Databases({ data, tasks, catalog, onChange, projectId, initialId
       </section>)}
     </div>}
     {view.kind === "calendar" && (view.dateField ? <CalendarView key={db.id + view.id} records={rows} dateFor={(row) => get(row, view.dateField)} open={open} /> : <p className="text-sm text-muted-foreground">Choose a date property in View options.</p>)}
-    {view.kind === "timeline" && <Timeline rows={rows} start={(row) => get(row, view.dateField) || get(row, view.endDateField)} end={(row) => get(row, view.endDateField)} open={open} />}
+    {view.kind === "timeline" && rows.length > 0 && <Timeline rows={rows} start={(row) => get(row, view.dateField) || get(row, view.endDateField)} end={(row) => get(row, view.endDateField)} open={open} />}
     {(view.kind === "list" || view.kind === "gallery") && <div className={view.kind === "gallery" ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-3" : "space-y-2"}>
       {rows.map((row) => <article className={surface + " space-y-2"} key={row.id}>
         <button type="button" className="break-words text-left font-semibold hover:underline" onClick={() => open(row)}>{row.title}</button>
@@ -274,7 +285,7 @@ export function Databases({ data, tasks, catalog, onChange, projectId, initialId
     </div>}
     <Dialog open={editing !== null} onOpenChange={(state) => { if (!state) setEditing(null); }}>
       {editing && <DialogContent className="max-w-xl">
-        <DialogHeader><DialogTitle>{editing.title || "New record"}</DialogTitle><DialogDescription>{db.title}</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{edit ? db.records.some((row) => row.id === editing.id) ? "Edit record" : "New record" : editing.title}</DialogTitle><DialogDescription>{db.title}</DialogDescription></DialogHeader>
         {edit ? <>
           <label className={label}>Name <input className={input} maxLength={150} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /></label>
           {db.fields.map((field) => <FieldInput key={field.id} field={field} value={editing.cells[field.id]} catalog={catalog} onChange={(value) => {

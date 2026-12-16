@@ -50,11 +50,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { PERSONNEL_TRACKS, type PersonnelTrack, type PersonnelLevel } from "@/lib/pl";
+import { canModerateDiscussions, PERSONNEL_TRACKS, type PersonnelTrack, type PersonnelLevel } from "@/lib/pl";
 import { themedHslStyle } from "@/lib/themeColor";
 import type { PersonnelUser } from "@/types";
 import RequestPayloadPreview from "@/components/RequestPayloadPreview";
 import PasswordResetReviewPanel from "@/components/PasswordResetReviewPanel";
+import AuthorshipReviewQueue from "@/components/AuthorshipReviewQueue";
+import { isDesktopApp } from "@/services/desktop/runtime";
 import { showValidation } from "@/components/ui/validation-dialog";
 
 const KIND_LABEL: Record<RequestKind, string> = {
@@ -93,7 +95,7 @@ const STATUS_META: Record<RequestStatus, { label: string; hsl: string; icon: typ
   },
 };
 
-const TAB_VALUES = ["transfer", "clearance", "submission", "team", "executive", "queue", "mine", "reset"] as const;
+const TAB_VALUES = ["transfer", "clearance", "submission", "team", "executive", "queue", "authorship", "mine", "reset"] as const;
 type MgmtTab = typeof TAB_VALUES[number];
 
 const panelClass = "hud-border bg-card/95 p-4 md:p-5 space-y-4";
@@ -109,19 +111,21 @@ function formatDate(value?: string) {
 }
 
 export default function ManagementPage() {
-  const { username, personnelLevel, track, role } = useAuth();
+  const { userId, username, personnelLevel, track, role } = useAuth();
   const { toast } = useToast();
   const [params, setParams] = useSearchParams();
-  const initialTab = (params.get("tab") as MgmtTab) ?? "transfer";
-  const [tab, setTab] = useState<MgmtTab>(TAB_VALUES.includes(initialTab) ? initialTab : "transfer");
+  const requestedTab = (params.get("tab") as MgmtTab) ?? "transfer";
+  const tab = TAB_VALUES.includes(requestedTab) ? requestedTab : "transfer";
+  const authorshipTab = tab === "authorship";
+  const canReviewAuthorship = !isDesktopApp && role !== "guest" && canModerateDiscussions(personnelLevel, track);
 
-  useEffect(() => {
+  const setTab = (nextTab: string) => {
     const next = new URLSearchParams(params);
-    if (tab === "transfer") next.delete("tab");
-    else next.set("tab", tab);
+    if (nextTab === "transfer") next.delete("tab");
+    else next.set("tab", nextTab);
+    if (nextTab !== "authorship") next.delete("review");
     setParams(next, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab]);
+  };
 
   const [requests, setRequests] = useState<MgmtRequest[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
@@ -147,8 +151,8 @@ export default function ManagementPage() {
   }, [username]);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    if (!authorshipTab) void refresh();
+  }, [authorshipTab, refresh]);
 
   const myRequests = useMemo(() => requests.filter((r) => r.requester === username), [requests, username]);
   const reviewable = useMemo(() => {
@@ -294,6 +298,12 @@ export default function ManagementPage() {
     );
   }
 
+  if (authorshipTab) {
+    return canReviewAuthorship
+      ? <AuthorshipReviewQueue key={userId ?? username} viewerKey={userId ?? username} />
+      : <p role="status" className="mx-auto mt-6 max-w-xl px-4 text-sm">Antrean verifikasi tersedia untuk moderator PL6 dan PL7.</p>;
+  }
+
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -368,14 +378,15 @@ export default function ManagementPage() {
         </Card>
       )}
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v as MgmtTab)} className="w-full">
-        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-sm bg-muted/70 p-1.5 sm:grid-cols-3 xl:grid-cols-8">
+      <Tabs value={tab} onValueChange={setTab} activationMode="manual" className="w-full">
+        <TabsList aria-label="Menu Management" className="grid h-auto w-full grid-cols-2 gap-1 rounded-sm bg-muted/70 p-1.5 sm:grid-cols-3 lg:grid-cols-5">
           <ManagementTab value="transfer" icon={GitBranch} label="Transfer" />
           <ManagementTab value="clearance" icon={ShieldCheck} label="Clearance" />
           <ManagementTab value="submission" icon={FileText} label="Submit" />
           <ManagementTab value="team" icon={Users} label="Team" />
           <ManagementTab value="executive" icon={Crown} label="Executive" />
           <ManagementTab value="queue" icon={Inbox} label="Queue" count={reviewable.length} />
+          {canReviewAuthorship && <ManagementTab value="authorship" icon={ClipboardCheck} label="Verifikasi OP" />}
           <ManagementTab value="mine" icon={ClipboardList} label="Mine" count={myRequests.length} />
           <ManagementTab value="reset" icon={KeyRound} label="Reset" />
         </TabsList>
@@ -467,8 +478,8 @@ function ManagementTab({
   count?: number;
 }) {
   return (
-    <TabsTrigger value={value} className="min-w-0 w-full gap-2 px-3 py-2 text-xs">
-      <Icon className="h-3.5 w-3.5" />
+    <TabsTrigger value={value} className="group min-w-0 w-full gap-2 px-3 py-2 text-xs hover:bg-background/65 motion-safe:transition-colors">
+      <Icon aria-hidden="true" className="size-3.5 shrink-0 motion-safe:transition-transform motion-safe:group-hover:-translate-y-px" />
       <span className="truncate">{label}</span>
       {!!count && (
         <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none text-primary-foreground">

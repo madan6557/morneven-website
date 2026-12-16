@@ -1,20 +1,22 @@
-import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ValidationDialogProvider } from "@/components/ui/validation-dialog";
-import { AuthProvider } from "@/contexts/AuthContext";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { useWorkspaceUserId, workspaceQueryKey } from "@/features/workspace/session";
-import { AppLayout } from "@/components/AppLayout";
 import { AuthorRoute } from "@/components/AuthorRoute";
 import { DesktopWorkspaceGate } from "@/components/DesktopWorkspaceGate";
 import { applyTheme, resolveInitialTheme } from "@/lib/theme";
+import { canAccessBotManager } from "@/lib/pl";
 import { isDesktopApp, isDesktopPathAllowed } from "@/services/desktop/runtime";
 
 const queryClient = new QueryClient();
 const AppRouter = isDesktopApp ? HashRouter : BrowserRouter;
+const WorkspaceGate = isDesktopApp ? DesktopWorkspaceGate : Fragment;
+const AppLayout = lazy(() => import("./components/AppLayout").then(module => ({ default: module.AppLayout })));
 
 const Landing = lazy(() => import("./pages/Landing"));
 const Auth = lazy(() => import("./pages/Auth"));
@@ -44,9 +46,17 @@ const NewsDetail = lazy(() => import("./pages/NewsDetail"));
 const ManagementPage = lazy(() => import("./pages/ManagementPage"));
 const ChatPage = lazy(() => import("./pages/ChatPage"));
 const BotManagerPage = lazy(() => import("./pages/BotManagerPage"));
+const OwnedBotManagerPage = lazy(() => import("./pages/OwnedBotManagerPage"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService"));
 const NotFound = lazy(() => import("./pages/NotFound"));
+
+function BotManagerRoute() {
+  const { isAuthenticated, personnelLevel, role } = useAuth();
+  return isAuthenticated && canAccessBotManager(personnelLevel, role)
+    ? <BotManagerPage />
+    : <OwnedBotManagerPage />;
+}
 
 function RouteFallback() {
   return (
@@ -84,7 +94,7 @@ function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <DesktopWorkspaceGate>
+      <WorkspaceGate>
         <AuthProvider>
           <WorkspaceCacheBoundary />
           <TooltipProvider>
@@ -126,7 +136,9 @@ function App() {
                   <Route path="/news/:id" element={<NewsDetail />} />
                   <Route path="/management" element={<ManagementPage />} />
                   <Route path="/chat" element={<ChatPage />} />
-                  <Route path="/bot-manager" element={<BotManagerPage />} />
+                  <Route path="/bot-manager" element={<BotManagerRoute />} />
+                  <Route path="/bot-manager/runtimes" element={<OwnedBotManagerPage />} />
+                  <Route path="/bot-manager/legacy" element={<BotManagerPage />} />
                 </Route>
                 <Route path="*" element={<NotFound />} />
                 </Routes>
@@ -136,7 +148,7 @@ function App() {
             </ValidationDialogProvider>
           </TooltipProvider>
         </AuthProvider>
-      </DesktopWorkspaceGate>
+      </WorkspaceGate>
     </QueryClientProvider>
   );
 }

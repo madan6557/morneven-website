@@ -509,6 +509,7 @@ export default function CreatureDetail() {
             {/* Discussion */}
             <div className="space-y-4 pt-6">
               <DiscussionSection
+                authorshipTarget={{ entityType: "creature", entityId: creature.id }}
                 comments={discussion}
                 onAddComment={handleAddComment}
                 onAddReply={handleAddReply}

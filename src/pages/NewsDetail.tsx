@@ -1,4 +1,5 @@
 import { ArchiveLayout } from "@/features/workspace/ArchiveLayout";
+import { ContentAuthorshipPanel } from "@/components/ContentAuthorship";
 import { useEffect, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Calendar, ExternalLink } from "lucide-react";
@@ -74,6 +75,7 @@ export default function NewsDetail() {
             <ArrowLeft className="h-3 w-3" /> BACK TO COMMAND CENTER
           </Link>
           <h1 className="font-display text-2xl md:text-3xl tracking-[0.1em] text-primary">{item.text.toUpperCase()}</h1>
+          <ContentAuthorshipPanel target={{ entityType: "news", entityId: item.id }} showVerified />
           <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground font-heading">
             <Calendar className="h-3 w-3" /> {item.date}
           </div>

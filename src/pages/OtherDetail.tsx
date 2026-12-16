@@ -191,6 +191,7 @@ export default function OtherDetail() {
 
         <div className="mecha-line" />
         <DiscussionSection
+          authorshipTarget={{ entityType: "other", entityId: item.id }}
           comments={discussion}
           onAddComment={handleAddComment}
           onAddReply={handleAddReply}

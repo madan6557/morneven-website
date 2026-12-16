@@ -1,6 +1,7 @@
+import { ContentAuthorshipPanel, useContentAuthorship } from "@/components/ContentAuthorship";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Plus, Save } from "lucide-react";
+import { ArrowLeft, FilePlus, FileText, Plus } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { buttonVariants, Button } from "@/components/ui/button";
 import { ContentState } from "@/components/ContentState";
@@ -11,6 +12,8 @@ import {
   activateWorkspace, addComment, createReport, readCatalog, readComments, readHistory,
   readRevision, readWorkspace, saveWorkspace, writeMembers, writePublication, previewPublication,
 } from "@/features/workspace/api";
+import { toast } from "@/components/ui/sonner";
+import { ActionPicker, DraftBar } from "@/features/workspace/EditorControls";
 import { Databases } from "@/features/workspace/Databases";
 import { Diagrams } from "@/features/workspace/Diagrams";
 import { LayoutEditor } from "@/features/workspace/LayoutEditor";
@@ -47,14 +50,16 @@ function WorkspacePage({ id, userId }: { id: string; userId: string }) {
   const [draft, setDraft] = useState<{ revision: number; data: Data; base: Data } | null>(null);
   const data = draft?.data ?? workspace?.data;
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<{ publication: Publication; revision: number } | null>(null);
   const [message, setMessage] = useState("");
+  const authorshipTarget = { entityType: "project" as const, entityId: id };
+  const authorship = useContentAuthorship(workspace && selected === "team" ? authorshipTarget : undefined);
+  const canDiscuss = Boolean(authorship.data?.interactionsEnabled);
   const catalogQuery = useQuery({ queryKey: workspaceQueryKey(userId, "catalog", id), queryFn: () => readCatalog(id), enabled: Boolean(workspace), retry: false });
   const catalog = catalogQuery.data ?? emptyCatalog;
   const history = useQuery({ queryKey: workspaceQueryKey(userId, "history", id), queryFn: () => readHistory(id), enabled: Boolean(workspace && selected === "history"), retry: false });
-  const comments = useQuery({ queryKey: workspaceQueryKey(userId, "comments", id), queryFn: () => readComments(id), enabled: Boolean(workspace && selected === "team"), retry: false });
+  const comments = useQuery({ queryKey: workspaceQueryKey(userId, "comments", id), queryFn: () => readComments(id), enabled: Boolean(workspace && selected === "team" && canDiscuss), retry: false });
 
   useEffect(() => {
     if (!draft) return;
@@ -62,6 +67,10 @@ function WorkspacePage({ id, userId }: { id: string; userId: string }) {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [draft]);
+
+  useEffect(() => {
+    if (error && !preview) document.getElementById("workspace-error")?.scrollIntoView({ block: "nearest" });
+  }, [error, preview]);
 
   function edit(change: Partial<Data>) {
     if (!workspace || !data) return;
@@ -77,10 +86,9 @@ function WorkspacePage({ id, userId }: { id: string; userId: string }) {
     if (busy) return false;
     setBusy(true);
     setError("");
-    setNotice("");
     try {
       await action();
-      if (success) setNotice(success);
+      if (success) toast.success(success);
       return true;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Couldn’t complete this action.");
@@ -111,28 +119,16 @@ function WorkspacePage({ id, userId }: { id: string; userId: string }) {
     </div>;
   }
 
-  return <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
-    <Link to={`/projects/${id}`} className={buttonVariants({ variant: "ghost", size: "sm" })} onClick={(event) => {
-      if (draft && !window.confirm("Leave with unsaved workspace changes?")) event.preventDefault();
-    }}><ArrowLeft /> Project archive</Link>
-    <header className="flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0">
-        {query.data?.title && <p className="break-words text-sm text-muted-foreground">{query.data.title}</p>}
-        <h1 className="mt-1 font-display text-xl text-primary sm:text-2xl">Project workspace</h1>
-      </div>
-      {workspace && writable && <div className="flex flex-wrap items-center gap-2">
-        {draft && <span className="text-sm text-muted-foreground">Unsaved changes</span>}
-        <Button type="button" disabled={!draft || busy} onClick={() => draft && void run(async () => {
-          const result = await saveWorkspace(id, draft.revision, draft.data);
-          replaceCache(result.revision, result.data);
-          setDraft(null);
-        }, "Workspace saved.")}><Save /> Save changes</Button>
-      </div>}
+  return <div className="workspace-editor mx-auto max-w-7xl space-y-4 p-4 pt-2 sm:space-y-6 sm:p-6">
+    <header className="space-y-2">
+      <Link to={`/projects/${id}`} className={buttonVariants({ variant: "ghost", size: "sm", className: "-ml-2 h-auto min-h-10 max-w-full whitespace-normal px-2 text-left text-muted-foreground" })} onClick={(event) => {
+        if (draft && !window.confirm("Leave with unsaved workspace changes?")) event.preventDefault();
+      }}><ArrowLeft /> {query.data?.title || "Project archive"}</Link>
+      <h1 className="font-display text-xl text-primary sm:text-2xl">Project workspace</h1>
     </header>
-    {notice && <p role="status" className="text-sm text-success">{notice}</p>}
-    {error && <div className="space-y-2 rounded-md border border-destructive/50 bg-card p-3">
+    {error && <div id="workspace-error" className="scroll-mt-16 space-y-2 rounded-md border border-destructive/50 bg-card p-3">
       <p role="alert" className="text-sm text-destructive">{error}</p>
-      {draft && <Button type="button" size="sm" variant="outline" onClick={() => void run(async () => {
+      {draft && <Button type="button" size="sm" className="h-auto whitespace-normal" variant="outline" onClick={() => void run(async () => {
         const result = await query.refetch();
         const latest = result.data?.workspace;
         if (!latest || result.isError) throw new Error("Couldn’t reload the workspace.");
@@ -161,15 +157,16 @@ function WorkspacePage({ id, userId }: { id: string; userId: string }) {
       actionLabel={query.data.canActivate ? "Activate workspace" : undefined}
       onAction={() => void run(async () => { await activateWorkspace(id); await refresh(); }, "Workspace activated.")} />}
     {workspace && data && <>
-      <label className={label + " sm:hidden"}>
-        Workspace section
-        <select aria-label="Workspace section" className={input} value={selected} onChange={(event) => setParams({ view: event.target.value })}>
+      <div>
+        <select aria-label="Workspace section" className={input + " workspace-switcher bg-card font-medium"} value={selected} onChange={(event) => setParams({ view: event.target.value })}>
           {views.map(([key, title]) => <option key={key} value={key}>{title}</option>)}
         </select>
-      </label>
-      <nav className="hidden flex-wrap gap-2 sm:flex" aria-label="Workspace sections">
-        {views.map(([key, title]) => <Button type="button" key={key} size="sm" variant={selected === key ? "default" : "outline"} aria-current={selected === key ? "page" : undefined} onClick={() => setParams({ view: key })}>{title}</Button>)}
-      </nav>
+        <nav className="workspace-tabs flex-wrap gap-x-1 border-b" aria-label="Workspace sections">
+          {views.map(([key, title]) => <button type="button" key={key}
+            className="min-h-11 border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground"
+            aria-current={selected === key ? "page" : undefined} onClick={() => setParams({ view: key })}>{title}</button>)}
+        </nav>
+      </div>
       <fieldset disabled={busy} className="min-w-0">
         {selected === "tasks" && <Tasks key={params.get("task") ?? "list"} items={data.tasks} people={catalog.assignees} focusId={params.get("task") ?? undefined} onChange={writable ? (tasks) => edit({ tasks }) : undefined} />}
         {selected === "pages" && <Pages projectId={id} data={data} key={params.get("page") ?? "pages"} initialId={params.get("page") ?? undefined} writable={writable} onChange={(pages) => edit({ pages })} action={(page) => publicationAction("page", page.id)} />}
@@ -204,7 +201,8 @@ function WorkspacePage({ id, userId }: { id: string; userId: string }) {
           }, "Access updated.")} />}
           <div className={surface + " space-y-3"}>
             <h2 className="font-semibold">Discussion</h2>
-            {writable && <form className="space-y-2" onSubmit={(event) => {
+            {!canDiscuss && <ContentAuthorshipPanel target={authorshipTarget} />}
+            {writable && canDiscuss && <form className="space-y-2" onSubmit={(event) => {
               event.preventDefault();
               if (!message.trim()) return;
               void run(async () => { await addComment(id, message.trim()); setMessage(""); await comments.refetch(); });
@@ -212,8 +210,8 @@ function WorkspacePage({ id, userId }: { id: string; userId: string }) {
               <MentionInput value={message} onChange={setMessage} placeholder="Write a comment or mention someone" suggestions={catalog.assignees} className={input} />
               <Button type="submit" size="sm" disabled={!message.trim() || message.length > 3000}>Post comment</Button>
             </form>}
-            {comments.isError && <p role="alert" className="text-sm text-destructive">{comments.error.message}</p>}
-            {comments.data?.map((comment) => <article key={comment.id} className="space-y-1 border-t pt-3">
+            {canDiscuss && comments.isError && <p role="alert" className="text-sm text-destructive">{comments.error.message}</p>}
+            {canDiscuss && comments.data?.map((comment) => <article key={comment.id} className="space-y-1 border-t pt-3">
               <p className="text-sm font-medium">{comment.author} <time className="text-xs font-normal text-muted-foreground" dateTime={comment.createdAt}>{new Date(comment.createdAt).toLocaleString()}</time></p>
               <p className="break-words whitespace-pre-wrap text-sm">{renderWithMentions(comment.body, "#ae4854")}</p>
             </article>)}
@@ -232,6 +230,11 @@ function WorkspacePage({ id, userId }: { id: string; userId: string }) {
           </li>)}</ol>
         </section>}
       </fieldset>
+      {writable && draft && <DraftBar label="Save changes" busy={busy} onSave={() => void run(async () => {
+        const result = await saveWorkspace(id, draft.revision, draft.data);
+        replaceCache(result.revision, result.data);
+        setDraft(null);
+      }, "Workspace saved.")} />}
     </>}
     <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open && !busy) setPreview(null); }}>
       {preview && <DialogContent className="max-w-6xl">
@@ -253,36 +256,44 @@ function WorkspacePage({ id, userId }: { id: string; userId: string }) {
 function Pages({ projectId, data, writable, onChange, action, initialId }: { projectId: string; data: Data; initialId?: string; writable: boolean; onChange: (pages: Data["pages"]) => void; action: (page: Data["pages"][number]) => ReactNode }) {
   const [id, setId] = useState(initialId ?? "");
   const page = data.pages.find((item) => item.id === id) ?? data.pages[0];
+  const publishing = page && action(page);
   return <div className="space-y-4">
     <div className="flex flex-wrap items-end gap-2">
-      {page && <label className={label}>Page <select className={input} value={page.id} onChange={(event) => setId(event.target.value)}>{data.pages.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>}
-      {writable && <Button type="button" variant="outline" onClick={() => {
-        const pageId = uid();
-        onChange([...data.pages, { id: pageId, title: "New page", layout: blankLayout() }]);
-        setId(pageId);
-      }}><Plus /> Page</Button>}
-      {writable && <Button type="button" variant="ghost" onClick={() => {
-        const pageId = uid();
-        onChange([...data.pages, { id: pageId, title: "Project brief", layout: {
-          schemaVersion: 1, sections: [{ id: uid(), columns: 2, blocks: [
-            { id: uid(), wide: true, type: "text", title: "Objective", body: "" },
-            { id: uid(), wide: false, type: "text", title: "Deliverables", body: "" },
-            { id: uid(), wide: false, type: "progress", label: "Task completion", source: "project", value: 0 },
-          ] }],
-        } }]);
-        setId(pageId);
-      }}>Use brief template</Button>}
-      {page && action(page)}
+      {page && <label className={label + " flex-1 basis-40 sm:max-w-sm"}>Page <select aria-label="Page" className={input} value={page.id} onChange={(event) => setId(event.target.value)}>{data.pages.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>}
+      {writable && <ActionPicker label="New page" primary={!page} actions={[
+        { title: "Blank page", icon: FilePlus, run: () => {
+          const pageId = uid();
+          onChange([...data.pages, { id: pageId, title: "New page", layout: blankLayout() }]);
+          setId(pageId);
+        } },
+        { title: "Project brief", icon: FileText, run: () => {
+          const pageId = uid();
+          onChange([...data.pages, { id: pageId, title: "Project brief", layout: {
+            schemaVersion: 1, sections: [{ id: uid(), columns: 2, blocks: [
+              { id: uid(), wide: true, type: "text", title: "Objective", body: "" },
+              { id: uid(), wide: false, type: "text", title: "Deliverables", body: "" },
+              { id: uid(), wide: false, type: "progress", label: "Task completion", source: "project", value: 0 },
+            ] }],
+          } }]);
+          setId(pageId);
+        } },
+      ]}><Plus className={page ? "hidden sm:inline" : ""} /> <span>New<span className={page ? "hidden sm:inline" : ""}> page</span></span></ActionPicker>}
     </div>
-    {!page ? <p className="py-6 text-center text-sm text-muted-foreground">No project pages yet.</p> : writable ? <div className="space-y-4" key={page.id}>
-      <label className={label}>Title <input className={input + " max-w-lg"} value={page.title} maxLength={150} onChange={(e) => onChange(data.pages.map((item) => item.id === page.id ? { ...item, title: e.target.value } : item))} /></label>
+    {!page ? <p className="py-6 text-center text-sm text-muted-foreground">No pages yet.</p> : writable ? <div className="space-y-4" key={page.id}>
+      <details className="border-b pb-2" open={page.id === id && !page.layout.sections.length}>
+        <summary className="cursor-pointer py-2.5 text-sm font-medium">{publishing ? "Page settings & publishing" : "Page settings"}</summary>
+        <div className="flex flex-wrap items-end gap-3 py-2">
+          <label className={label}>Title <input className={input + " max-w-lg"} value={page.title} maxLength={150} onChange={(e) => onChange(data.pages.map((item) => item.id === page.id ? { ...item, title: e.target.value } : item))} /></label>
+          {publishing}
+          <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => {
+            if (window.confirm("Remove this page from the draft?")) onChange(data.pages.filter((item) => item.id !== page.id));
+          }}>Remove page</Button>
+        </div>
+      </details>
       <LayoutEditor document={page.layout} onChange={(layout) => onChange(data.pages.map((item) => item.id === page.id ? { ...item, layout } : item))} allowProgress context={{ percent: progress(data.tasks) }} linkChoices={[
         ...data.pages.filter((item) => item.id !== page.id).map((item) => ({ title: item.title, url: `/projects/${projectId}/workspace?view=pages&page=${item.id}` })),
         ...data.diagrams.map((item) => ({ title: item.title, url: `/projects/${projectId}/workspace?view=diagrams&diagram=${item.id}` })),
       ]} />
-      <Button type="button" variant="ghost" onClick={() => {
-        if (window.confirm("Remove this page from the draft?")) onChange(data.pages.filter((item) => item.id !== page.id));
-      }}>Remove page draft</Button>
     </div> : <LayoutRenderer document={page.layout} context={{ percent: progress(data.tasks) }} />}
   </div>;
 }

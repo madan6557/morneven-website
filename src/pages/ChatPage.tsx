@@ -4,7 +4,15 @@ import { listPersonnel, lookupPersonnelByUsernames } from "@/services/personnelA
 import {
   listConversationsForRemote,
   listInvitesForRemote,
-  listMessagesRemote,
+  listMessageWindow,
+  listBotDirectory,
+  listBotRunStatus,
+  getAvailableBotsRemote,
+  updateConversationBotPolicyRemote,
+  createBotDm,
+  type AvailableBot,
+  type BotRunStatus,
+  type DirectoryBot,
   sendMessageWithRetryRemote,
   editMessageRemote,
   deleteMessageRemote,
@@ -210,7 +218,25 @@ export default function ChatPage() {
   const [invites, setInvites] = useState<Conversation[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState("");
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const input = active ? drafts[active] ?? "" : "";
+  const setInput = (text: string) => { if (active) setDrafts(values => ({ ...values, [active]: text })); };
+  const [cursor, setCursor] = useState<number | null>(null);
+  const [olderLoading, setOlderLoading] = useState(false);
+  const loadedConversation = useRef<string | null>(null);
+  const viewingOlderWindow = useRef(false);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<ChatMessage[]>([]);
+  const [searchState, setSearchState] = useState<"idle" | "loading" | "done" | "failed">("idle");
+  const [availableBots, setAvailableBots] = useState<AvailableBot[]>([]);
+  const [directory, setDirectory] = useState<DirectoryBot[]>([]);
+  const [botRuns, setBotRuns] = useState<BotRunStatus[]>([]);
+  const [contentMode, setContentMode] = useState(false);
+  const [failedSend, setFailedSend] = useState<{ conversationId: string; text: string; files: File[]; reply: ReplyPreview | null; clientId: string; content: boolean; attachments?: ChatAttachment[] } | null>(null);
   const [sendInFlightCount, setSendInFlightCount] = useState(0);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [uploadingFiles, setUploadingFiles] = useState<File[]>([]);
@@ -393,13 +419,26 @@ export default function ChatPage() {
     listConversationsForRemote(username)
       .then((remoteConvs) => {
         setConvs(remoteConvs);
-        const targetId = active ?? remoteConvs[0]?.id;
+        const targetId = activeRef.current ?? remoteConvs[0]?.id;
         if (!targetId) {
           setMessages([]);
           return;
         }
         setActive((prev) => prev ?? targetId);
-        listMessagesRemote(targetId).then(setMessages).catch(() => undefined);
+        listMessageWindow(targetId).then(({ messages: latest, nextCursor }) => {
+          if (activeRef.current !== targetId || viewingOlderWindow.current) return;
+          if (loadedConversation.current !== targetId) {
+            loadedConversation.current = targetId;
+            setCursor(nextCursor);
+            setMessages(latest);
+          } else {
+            setMessages(previous => {
+              const boundary = latest[0]?.serverSequence;
+              const older = boundary == null ? [] : previous.filter(item => (item.serverSequence ?? 0) < boundary);
+              return [...older, ...latest];
+            });
+          }
+        }).catch(() => undefined);
       })
       .catch(() => undefined);
   };
@@ -414,8 +453,38 @@ export default function ChatPage() {
   // Clear pending reply when switching conversations.
   useEffect(() => {
     setReplyTo(null);
+    setEditingMessageId(null);
+    setContentMode(false);
+    setSearchQuery("");
+    setSearchResults([]);
+    setSearchState("idle");
+    setAvailableBots([]);
+    setBotRuns([]);
+    setPendingFiles([]);
+    setCursor(null);
+    setMessages([]);
+    loadedConversation.current = null;
+    viewingOlderWindow.current = false;
     pendingOpenScrollRef.current = !!active;
   }, [active]);
+
+  useEffect(() => {
+    if (!active || !isAuthenticated) return;
+    let stale = false;
+    const update = () => {
+      void listBotRunStatus(active).then(runs => { if (!stale) setBotRuns(runs); }).catch(() => undefined);
+    };
+    void getAvailableBotsRemote(active).then(bots => { if (!stale) setAvailableBots(bots); }).catch(() => undefined);
+    update();
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") update(); }, 5000);
+    const unsubscribe = subscribeChat(update);
+    return () => { stale = true; window.clearInterval(timer); unsubscribe(); };
+  }, [active, isAuthenticated]);
+
+  useEffect(() => {
+    if (dialog !== "dm" || !isAuthenticated) return;
+    void listBotDirectory().then(setDirectory).catch(() => setDirectory([]));
+  }, [dialog, isAuthenticated]);
 
   // Scroll behavior:
   // 1) after sending -> scroll to latest
@@ -476,7 +545,7 @@ export default function ChatPage() {
       const distanceFromBottom = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
       const near = distanceFromBottom <= NEAR_BOTTOM_THRESHOLD;
       nearBottomRef.current = near;
-      setShowJumpToLatest(!near);
+      setShowJumpToLatest(viewingOlderWindow.current || !near);
       writeScrollPosition(active, viewport.scrollTop);
     };
     onScroll();
@@ -485,6 +554,7 @@ export default function ChatPage() {
   }, [active, messages.length, getConversationViewport]);
 
   const activeConv = useMemo(() => convs.find((c) => c.id === active) ?? null, [convs, active]);
+  const canUseContent = availableBots.some(bot => bot.canManageContent);
   const personnelByUsername = useMemo(
     () => new Map(personnel.map((person) => [person.username.toLowerCase(), person])),
     [personnel],
@@ -503,8 +573,11 @@ export default function ChatPage() {
           track: fromPersonnel?.track ?? member.track,
         });
       });
+    for (const bot of availableBots) {
+      if (bot.effectiveAllowed && bot.username) unique.set(bot.username.toLowerCase(), { username: bot.username, note: bot.name });
+    }
     return [...unique.values()].sort((a, b) => a.username.localeCompare(b.username));
-  }, [activeConv, personnelByUsername]);
+  }, [activeConv, availableBots, personnelByUsername]);
   const filteredMentionCandidates = useMemo(() => {
     if (!mentionOpen) return [];
     const query = mentionQuery.trim().toLowerCase();
@@ -670,9 +743,9 @@ export default function ChatPage() {
 
   // -------- Handlers ----------------------------------------------------
 
-  async function handleSend() {
+  async function handleSend(retry?: NonNullable<typeof failedSend>) {
     if (!active) return;
-    if (editingMessageId) {
+    if (editingMessageId && !retry) {
       const target = messages.find((message) => message.id === editingMessageId);
       const nextText = input.trim();
       if (!target) {
@@ -694,16 +767,20 @@ export default function ChatPage() {
       return;
     }
 
-    const draftText = input.trim();
-    const draftFiles = pendingFiles;
+    const draftText = retry?.text ?? input.trim();
+    const draftFiles = retry?.files ?? pendingFiles;
     if (!draftText && draftFiles.length === 0) return;
     const uploadKeys = draftFiles.map(uploadKeyForFile);
 
-    const draftReplyTo = replyTo;
+    const draftReplyTo = retry ? retry.reply : replyTo;
+    const clientId = retry?.clientId ?? `chat-${crypto.randomUUID()}`;
+    const content = retry?.content ?? contentMode;
     shouldScrollToLatestRef.current = true;
-    setInput("");
-    setPendingFiles([]);
-    setReplyTo(null);
+    if (!retry) {
+      setInput("");
+      setPendingFiles([]);
+      setReplyTo(null);
+    }
     setMentionOpen(false);
     setMentionQuery("");
     setMentionActiveIndex(0);
@@ -717,9 +794,9 @@ export default function ChatPage() {
         ...Object.fromEntries(uploadKeys.map((key) => [key, 0])),
       }));
     }
+    let attachments = retry?.attachments;
     try {
-      let attachments: ChatAttachment[] | undefined;
-      if (draftFiles.length) {
+      if (draftFiles.length && !attachments) {
         attachments = await Promise.all(
           draftFiles.map((file, index) =>
             fileToAttachmentRemote(file, ({ percent }) => {
@@ -730,9 +807,11 @@ export default function ChatPage() {
           ),
         );
       }
-      await sendMessageWithRetryRemote(active, draftText, attachments, draftReplyTo ?? undefined);
+      await sendMessageWithRetryRemote(active, draftText, attachments, draftReplyTo ?? undefined, clientId, content);
+      setFailedSend(previous => previous?.clientId === clientId ? null : previous);
       refresh();
     } catch (error) {
+      setFailedSend({ conversationId: active, text: draftText, files: draftFiles, reply: draftReplyTo, clientId, content, attachments });
       toast({
         title: "Send failed",
         description: error instanceof Error ? error.message : "Backend rejected the message.",
@@ -850,17 +929,57 @@ export default function ChatPage() {
   // Scroll to a quoted message and briefly highlight it.
   function jumpToMessage(id: string) {
     const didScroll = scrollMessageIntoView(id, "center");
-    if (!didScroll) return;
+    if (!didScroll) {
+      if (!active) return;
+      void listMessageWindow(active, { around: id }).then(window => {
+        if (activeRef.current !== active) return;
+        viewingOlderWindow.current = true;
+        setMessages(window.messages);
+        setCursor(window.nextCursor);
+        setShowJumpToLatest(true);
+        requestAnimationFrame(() => requestAnimationFrame(() => scrollMessageIntoView(id, "center")));
+      }).catch(() => toast({ title: "Pesan tidak tersedia", variant: "destructive" }));
+    }
     setHighlightId(id);
     window.setTimeout(() => setHighlightId((cur) => (cur === id ? null : cur)), 1600);
+  }
+
+  async function loadOlder() {
+    if (!active || cursor == null || olderLoading) return;
+    setOlderLoading(true);
+    try {
+      const page = await listMessageWindow(active, { cursor });
+      if (activeRef.current !== active) return;
+      const viewport = getConversationViewport();
+      const height = viewport?.scrollHeight ?? 0;
+      const top = viewport?.scrollTop ?? 0;
+      setMessages(previous => [...page.messages.filter(item => !previous.some(message => message.id === item.id)), ...previous]);
+      setCursor(page.nextCursor);
+      requestAnimationFrame(() => { if (viewport) viewport.scrollTop = top + viewport.scrollHeight - height; });
+    } catch {
+      toast({ title: "Riwayat gagal dimuat", variant: "destructive" });
+    } finally {
+      setOlderLoading(false);
+    }
+  }
+
+  async function searchMessages() {
+    const query = searchQuery.trim();
+    if (!active || query.length < 2) return;
+    setSearchState("loading");
+    try {
+      const page = await listMessageWindow(active, { q: query });
+      if (activeRef.current === active) { setSearchResults(page.messages); setSearchState("done"); }
+    } catch { if (activeRef.current === active) setSearchState("failed"); }
   }
 
   // -------- Render ------------------------------------------------------
 
   const eligibleToInvite = personnel
-    .filter((p) => p.username !== username)
+    .filter((p) => p.username !== username && !p.isBot)
     .filter((p) => !activeConv?.members.some((m) => m.username === p.username && m.status !== "removed"));
   const markConversationRead = (conversationId: string, source: ChatMessage[]) => {
+    if (viewingOlderWindow.current) return;
     const latestSeen = source[source.length - 1]?.createdAt;
     if (!latestSeen) return;
     setUnreadCounts((prev) => ({ ...prev, [conversationId]: 0 }));
@@ -922,7 +1041,7 @@ export default function ChatPage() {
         </Button>
       </div>
 
-      <div className="grid h-[calc(100dvh-3.5rem)] min-h-0 gap-0 md:h-[calc(100dvh-8rem)] md:min-h-[20rem] xl:h-[calc(100dvh-11rem)] md:gap-4 xl:grid-cols-[340px_minmax(0,1fr)_260px]">
+      <div className="grid h-[calc(100dvh-3.5rem)] min-h-0 gap-0 md:h-[calc(100dvh-8rem)] xl:h-[calc(100dvh-11rem)] md:gap-4 xl:grid-cols-[minmax(230px,300px)_minmax(0,1fr)]">
         <div className={`xl:hidden ${!activeConv || mobileViewport === "list" ? "flex" : "hidden"} min-h-0 flex-col overflow-hidden bg-card md:hud-border`}>
           <div className="border-b border-border/70 bg-background/35 px-4 py-4">
             <div className="flex items-start justify-between gap-3">
@@ -966,11 +1085,9 @@ export default function ChatPage() {
                     size="sm"
                     className="h-9 gap-2 px-3 text-[10px] font-display tracking-wider"
                     onClick={() => setMobileViewport("list")}
+                    aria-label="Kembali ke percakapan"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" /> CHANNELS
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => setDialog("settings")} className="h-9 shrink-0 px-2.5">
-                    <Settings className="h-3.5 w-3.5" />
                   </Button>
                 </div>
                 <div className="flex items-start gap-3">
@@ -1002,15 +1119,32 @@ export default function ChatPage() {
                         .join(", ")}
                     </p>
                 </div>
-                  <Button variant="ghost" size="sm" onClick={() => setDialog("settings")} className="mt-0.5 hidden h-9 shrink-0 px-2.5 xl:inline-flex">
-                  <Settings className="h-3.5 w-3.5" />
-                </Button>
+                  <Button variant="ghost" size="icon" aria-label="Cari pesan" aria-expanded={searchOpen} onClick={() => setSearchOpen(open => !open)}>
+                    <Search className="h-4 w-4" />
+                  </Button>
+                  <Button variant="ghost" size="icon" aria-label="Detail percakapan" onClick={() => setDetailsOpen(true)}>
+                    <Settings className="h-4 w-4" />
+                  </Button>
                 </div>
               </div>
 
+              {searchOpen && <section aria-label="Pencarian pesan" className="border-b px-3 py-2">
+                <form className="flex gap-2" onSubmit={event => { event.preventDefault(); void searchMessages(); }}>
+                  <Input aria-label="Cari dalam percakapan" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} placeholder="Cari dalam percakapan" />
+                  <Button type="submit" variant="secondary" disabled={searchQuery.trim().length < 2 || searchState === "loading"}>Cari</Button>
+                  <Button type="button" variant="ghost" size="icon" aria-label="Tutup pencarian" onClick={() => setSearchOpen(false)}><X className="h-4 w-4" /></Button>
+                </form>
+                {searchState === "loading" && <p role="status" className="mt-2 text-xs">Mencari pesan…</p>}
+                {searchState === "failed" && <p role="status" className="mt-2 text-xs text-destructive">Pencarian gagal. Coba lagi.</p>}
+                {searchState === "done" && (searchResults.length ? <div className="mt-2 max-h-40 overflow-y-auto">
+                  {searchResults.map(message => <button key={message.id} type="button" onClick={() => { setSearchOpen(false); jumpToMessage(message.id); }}
+                    className="block w-full truncate rounded px-2 py-2 text-left text-sm hover:bg-muted">{message.author} · {message.text}</button>)}
+                </div> : <p role="status" className="mt-2 text-xs text-muted-foreground">Pesan tidak ditemukan.</p>)}
+              </section>}
           <div className="relative flex-1 min-h-0">
               <ScrollArea ref={conversationScrollRootRef} className="h-full">
                 <div className="space-y-4 p-4 md:p-5">
+                  {cursor != null && <div className="text-center"><Button variant="ghost" size="sm" disabled={olderLoading} onClick={() => void loadOlder()}>{olderLoading ? "Memuat…" : "Muat pesan lama"}</Button></div>}
                   {messages.length === 0 ? (
                     <div className="flex min-h-[220px] items-center justify-center rounded-sm border border-dashed border-border bg-background/35 px-4 text-center">
                       <p className="text-sm italic text-muted-foreground">No messages yet. Start the conversation from the composer below.</p>
@@ -1063,9 +1197,9 @@ export default function ChatPage() {
                                 title={authorPersonnel.deleted ? authorPersonnel.originalUsername : undefined}
                                 className={`font-heading text-[10px] leading-4 tracking-wider text-foreground ${authorPersonnel.deleted ? "cursor-default opacity-80" : "hover:text-primary"}`}
                               >
-                                {authorPersonnel.username}
+                                {m.senderType === "bot" && typeof m.metadata?.botName === "string" ? m.metadata.botName : authorPersonnel.username}
                               </button>
-                              {authorLevel !== null && authorLevel !== undefined && (
+                              {m.senderType !== "bot" && authorLevel !== null && authorLevel !== undefined && (
                                 <span
                                   className="rounded-sm border px-1 py-0 text-[8px] leading-4 font-display tracking-wider"
                                   style={badgeTheme}
@@ -1073,7 +1207,8 @@ export default function ChatPage() {
                                   PL{authorLevel}
                                 </span>
                               )}
-                              {authorTrack && (
+                              {m.senderType === "bot" && <Badge variant="outline">BOT</Badge>}
+                              {m.senderType !== "bot" && authorTrack && (
                                 <span
                                   className="rounded-sm border px-1 py-0 text-[8px] leading-4 font-display tracking-wider"
                                   style={badgeTheme}
@@ -1125,6 +1260,11 @@ export default function ChatPage() {
                               )}
                             </div>
                           </div>
+                          {botRuns.filter(run => run.triggerMessageId === m.id && run.status !== "completed").map(run => (
+                            <p key={run.id} role="status" className="pb-1 text-xs text-muted-foreground">
+                              {run.botName} · {({ queued: "Menunggu", running: "Sedang menjawab", failed: "Gagal", offline: "Offline" } as Record<string, string>)[run.status] ?? run.status}
+                            </p>
+                          ))}
                           {m.replyTo && (
                             <button
                               type="button"
@@ -1238,7 +1378,12 @@ export default function ChatPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    scrollConversationToBottom("smooth");
+                    if (viewingOlderWindow.current) {
+                      viewingOlderWindow.current = false;
+                      loadedConversation.current = null;
+                      shouldScrollToLatestRef.current = true;
+                      refresh();
+                    } else scrollConversationToBottom("smooth");
                     if (active) markConversationRead(active, messages);
                   }}
                   className="absolute bottom-3 right-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-2 ring-background/80 transition-opacity hover:opacity-90"
@@ -1250,6 +1395,14 @@ export default function ChatPage() {
               )}
               </div>
 
+              {canUseContent && !editingMessageId && <label className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
+                <input type="checkbox" checked={contentMode} onChange={event => setContentMode(event.target.checked)} />
+                Kelola konten Morneven
+              </label>}
+              {failedSend?.conversationId === active && <div role="status" className="mb-2 flex items-center justify-between gap-2 rounded border border-destructive/40 px-2 py-1 text-xs">
+                <span className="truncate">Pesan gagal dikirim · {failedSend.text || "Lampiran"}</span>
+                <Button variant="ghost" size="sm" disabled={sendInFlightCount > 0} onClick={() => void handleSend(failedSend)}>Coba lagi</Button>
+              </div>}
               {/* Pending attachments preview */}
               {(pendingFiles.length > 0 || uploadingFiles.length > 0) && (
                 <div className="border-t border-border/70 bg-background/25 px-4 py-3">
@@ -1435,6 +1588,7 @@ export default function ChatPage() {
                         window.setTimeout(() => setMentionOpen(false), 120);
                       }}
                       placeholder={editingMessageId ? "Edit message..." : "Type a message..."}
+                      aria-label={editingMessageId ? "Edit pesan" : "Tulis pesan"}
                       rows={1}
                       className="col-start-2 row-start-1 min-h-10 w-full resize-none rounded-sm border border-border bg-background px-3 py-2.5 text-sm leading-6 outline-none transition-colors placeholder:text-muted-foreground/75 focus:border-primary overflow-y-hidden"
                     />
@@ -1491,12 +1645,14 @@ export default function ChatPage() {
             </div>
           )}
         </div>
-        <ConversationDetailsDrawer
-          conversation={activeConv}
-          myRole={myRole}
-          onSettings={() => setDialog("settings")}
-        />
       </div>
+
+      <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
+        <DialogContent aria-describedby={undefined} className="max-h-[85dvh] overflow-y-auto sm:max-w-md">
+          <DialogHeader><DialogTitle>{activeConv?.name ?? "Detail percakapan"}</DialogTitle></DialogHeader>
+          <ConversationDetailsDrawer conversation={activeConv} myRole={myRole} onSettings={() => { setDetailsOpen(false); setDialog("settings"); }} />
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={activeAttachmentItem !== null} onOpenChange={(open) => !open && closeAttachmentViewer()}>
         <DialogContent className="max-h-[92dvh] w-[min(1100px,calc(100vw-20px))] max-w-none gap-0 overflow-y-auto border-border bg-background p-0 sm:rounded-sm sm:p-0">
@@ -1657,7 +1813,7 @@ export default function ChatPage() {
             className="w-full text-sm px-3 py-2 bg-background border border-border rounded-sm"
           >
             <option value="">Select a user…</option>
-            {personnel.filter((p) => p.username !== username).map((p) => (
+            {personnel.filter((p) => p.username !== username && !p.isBot).map((p) => (
               <option key={p.id} value={p.username}>
                 {p.username} - {p.role} (PL{p.level} {p.track})
               </option>
@@ -1667,6 +1823,16 @@ export default function ChatPage() {
             <Button variant="ghost" onClick={closeDialog}>Cancel</Button>
             <Button onClick={handleCreate} disabled={!dmTarget}>Start</Button>
           </DialogFooter>
+          {directory.length > 0 && <div className="space-y-1 border-t pt-3">
+            <h3 className="text-sm font-medium">Bot</h3>
+            {directory.map(bot => <Button key={bot.id} variant="ghost" className="w-full justify-start" onClick={() => {
+              void createBotDm(bot.id).then(conversation => {
+                setConvs(previous => [conversation, ...previous.filter(item => item.id !== conversation.id)]);
+                selectConversation(conversation.id);
+                closeDialog();
+              }).catch(() => toast({ title: "Bot tidak tersedia", variant: "destructive" }));
+            }}>{bot.name}</Button>)}
+          </div>}
         </DialogContent>
       </Dialog>
 
@@ -1686,7 +1852,7 @@ export default function ChatPage() {
               <p className="text-[10px] font-display tracking-wider text-muted-foreground mb-1">INVITE PERSONNEL</p>
               <ScrollArea className="h-48 border border-border rounded-sm p-2">
                 <div className="space-y-1">
-                  {personnel.filter((p) => p.username !== username).map((p) => {
+                  {personnel.filter((p) => p.username !== username && !p.isBot).map((p) => {
                     const checked = newMembers.includes(p.username);
                     return (
                       <button
@@ -1759,6 +1925,29 @@ export default function ChatPage() {
           </DialogHeader>
           {activeConv && (
             <div className="space-y-4">
+              {iCanManage && activeConv.kind !== "dm" && <section className="space-y-2 border-b pb-3" aria-label="Izin bot">
+                <label className="flex items-center justify-between gap-3 text-sm">Cara bot menjawab
+                  <select className="rounded border bg-background p-1" value={activeConv.botPolicy?.mode ?? "disabled"}
+                    onChange={event => {
+                      const mode = event.target.value as "disabled" | "mention-only" | "respond";
+                      void updateConversationBotPolicyRemote(activeConv.id, { ...activeConv.botPolicy, mode }).then(refresh)
+                        .catch(() => toast({ title: "Izin bot gagal disimpan", variant: "destructive" }));
+                    }}><option value="disabled">Nonaktif</option><option value="mention-only">Saat di-mention</option><option value="respond">Otomatis</option></select>
+                </label>
+                {availableBots.filter(bot => bot.username).map(bot => {
+                  const ids = activeConv.botPolicy?.allowedIdentityIds ?? [];
+                  return <label key={bot.personalityId} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={ids.includes(bot.personalityId)} onChange={event => {
+                      const checked = event.target.checked;
+                      void updateConversationBotPolicyRemote(activeConv.id, { ...activeConv.botPolicy,
+                        mode: activeConv.botPolicy?.mode === "respond" ? "respond" : "mention-only",
+                        allowedIdentityIds: checked ? [...ids, bot.personalityId] : ids.filter(id => id !== bot.personalityId) })
+                        .then(() => getAvailableBotsRemote(activeConv.id)).then(setAvailableBots).then(refresh)
+                        .catch(() => toast({ title: "Izin bot gagal disimpan", variant: "destructive" }));
+                    }} /> {bot.name}
+                  </label>;
+                })}
+              </section>}
               <div>
                 <p className="text-[10px] font-display tracking-wider text-muted-foreground mb-1">NAME</p>
                 {activeConv.systemManaged ? (

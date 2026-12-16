@@ -217,6 +217,7 @@ export default function PlaceDetail() {
 
         <div className="mecha-line" />
         <DiscussionSection
+          authorshipTarget={{ entityType: "place", entityId: place.id }}
           comments={discussion}
           onAddComment={handleAddComment}
           onAddReply={handleAddReply}

@@ -19,6 +19,7 @@ import LoreMetaPanel from "@/components/LoreMetaPanel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SkillList } from "@/components/SkillCard";
 import DiscussionSection from "@/components/DiscussionSection";
+import { ContentAuthorshipBadge } from "@/components/ContentAuthorship";
 import { AuthenticatedImage } from "@/components/AuthenticatedImage";
 import { useResolvedImageUrl } from "@/hooks/useResolvedImageUrl";
 import DocumentationViewer from "@/components/DocumentationViewer";
@@ -139,6 +140,7 @@ export default function ProjectDetail() {
             <ArrowLeft className="h-3 w-3" /> BACK TO PROJECTS
           </Link>
           <h1 className="font-display text-2xl md:text-3xl tracking-[0.1em] text-primary">{project.title.toUpperCase()}</h1>
+          <ContentAuthorshipBadge target={{ entityType: "project", entityId: project.id }} />
           <div className="flex items-center gap-3 mt-2">
             <span className={`text-xs font-display tracking-wider uppercase ${project.status === "On Progress" ? "text-accent-yellow" :
                 project.status === "Planning" ? "text-primary" :
@@ -230,6 +232,7 @@ export default function ProjectDetail() {
         <div className="space-y-4">
           <div className="mecha-line" />
           <DiscussionSection
+            authorshipTarget={{ entityType: "project", entityId: project.id }}
             comments={discussion}
             onAddComment={handleAddComment}
             onAddReply={handleAddReply}

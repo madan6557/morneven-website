@@ -122,6 +122,7 @@ function normalizePersonnelUser(raw: unknown): PersonnelUser {
   const accountStatus = normalizePersonnelStatus(source);
   return {
     id: asString(source.id) ?? "",
+    isBot: asBoolean(source.isBot) ?? false,
     username: asString(source.username) ?? "Unknown",
     email: asString(source.email) ?? "",
     role:

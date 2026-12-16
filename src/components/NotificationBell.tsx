@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Bell, Check, Trash2, AlertTriangle, Info, Settings as SettingsIcon, AtSign, ClipboardList } from "lucide-react";
+import { Bell, Check, Trash2, AlertTriangle, Info, Settings as SettingsIcon, AtSign, ClipboardList, Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   listNotificationsRemote,
@@ -9,14 +10,9 @@ import {
   markAllRead,
   clearAll,
   subscribeNotifications,
-  type AppNotification,
-  type NotificationsChangeDetail,
 } from "@/services/notificationsApi";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 
 const KIND_ICON = {
   warning: AlertTriangle,
@@ -26,135 +22,137 @@ const KIND_ICON = {
   request: ClipboardList,
 } as const;
 
-const KIND_COLOR: Record<AppNotification["kind"], string> = {
+const KIND_COLOR = {
   warning: "text-destructive",
   info: "text-primary",
   system: "text-muted-foreground",
   mention: "text-accent-yellow",
   request: "text-accent-orange",
-};
+} as const;
 
 export default function NotificationBell() {
-  const { username, isAuthenticated } = useAuth();
-  const [items, setItems] = useState<AppNotification[]>([]);
-  const [count, setCount] = useState(0);
+  const { userId, username, isAuthenticated } = useAuth();
+  if (!isAuthenticated) return null;
+  return <AccountNotifications key={userId ?? username} viewerKey={userId ?? username} username={username} />;
+}
+
+function AccountNotifications({ viewerKey, username }: { viewerKey: string; username: string }) {
+  const [open, setOpen] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const followedReview = useRef(false);
+  const client = useQueryClient();
+  const countKey = ["notification-bell", viewerKey, "count"];
+  const countQuery = useQuery({ queryKey: countKey, queryFn: () => unreadCountRemote(username), staleTime: 15_000, retry: false });
+  const list = useQuery({
+    queryKey: ["notification-bell", viewerKey, "list"],
+    queryFn: () => listNotificationsRemote(username, 30),
+    enabled: open,
+    staleTime: 15_000,
+    retry: false,
+  });
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      setItems([]);
-      setCount(0);
-      return;
-    }
-
-    let cancelled = false;
-
-    const refresh = (detail?: NotificationsChangeDetail) => {
-      listNotificationsRemote(username)
-        .then((nextItems) => {
-          if (!cancelled) {
-            setItems(nextItems);
-          }
-        })
-        .catch(() => undefined);
-
-      if (typeof detail?.unreadTotal === "number") {
-        if (!cancelled) {
-          setCount(detail.unreadTotal);
-        }
-        return;
-      }
-
-      unreadCountRemote(username)
-        .then((nextCount) => {
-          if (!cancelled) {
-            setCount(nextCount);
-          }
-        })
-        .catch(() => undefined);
-    };
-
-    refresh();
-    const unsubscribe = subscribeNotifications(refresh);
-
+    let timer: number | undefined;
+    let hintedCount: number | undefined;
+    const unsubscribe = subscribeNotifications(detail => {
+      hintedCount = detail?.unreadTotal;
+      if (timer !== undefined) return;
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        const key = ["notification-bell", viewerKey, "count"];
+        if (hintedCount === undefined) void client.invalidateQueries({ queryKey: key });
+        else client.setQueryData(key, hintedCount);
+        hintedCount = undefined;
+        void client.invalidateQueries({ queryKey: ["notification-bell", viewerKey, "list"] });
+      }, 100);
+    });
     return () => {
-      cancelled = true;
       unsubscribe();
+      window.clearTimeout(timer);
     };
-  }, [username, isAuthenticated]);
+  }, [client, viewerKey]);
 
-  if (!isAuthenticated) return null;
+  function runAction(action: () => Promise<void>) {
+    setActionError("");
+    void action().catch(() => setActionError("Notification could not be updated. Try again."));
+  }
+
+  const count = countQuery.data ?? 0;
+  const items = list.data ?? [];
+  const rowClass = "flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-safe:transition-colors";
+  const actionClass = "grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:transition-colors";
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
-          className="relative h-9 w-9 flex items-center justify-center rounded-md border border-border bg-card hover:bg-muted transition-colors"
-          aria-label="Notifications"
-        >
-          <Bell className="h-4 w-4 text-foreground" />
+        <button type="button"
+          className="group relative flex size-10 items-center justify-center rounded-md border bg-card hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:transition-colors"
+          aria-label={count ? "Notifications, " + count + " unread" : "Notifications"}>
+          <Bell aria-hidden="true" className="size-4 motion-safe:transition-transform motion-safe:group-hover:-rotate-6 motion-safe:group-data-[state=open]:rotate-0" />
           {count > 0 && (
-            <span className="absolute -top-1 -right-1 h-4 min-w-4 px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-display flex items-center justify-center">
+            <span aria-hidden="true" key={count} className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 font-display text-[10px] text-destructive-foreground motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-90 motion-safe:duration-150">
               {count > 9 ? "9+" : count}
             </span>
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" collisionPadding={8} className="w-80 max-w-[calc(100vw-1rem)] p-0 max-h-[min(28rem,var(--radix-popover-content-available-height))] overflow-hidden flex flex-col">
-        <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-          <p className="font-heading text-xs tracking-wider uppercase text-foreground">Notifications</p>
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => markAllRead(username)}
-              className="grid size-10 place-items-center rounded text-muted-foreground hover:text-foreground transition-colors"
-              title="Mark all read"
-            >
-              <Check className="h-3.5 w-3.5" />
+      <PopoverContent align="end" collisionPadding={8} onCloseAutoFocus={event => {
+        if (followedReview.current) event.preventDefault();
+        followedReview.current = false;
+      }} className="flex max-h-[min(29rem,var(--radix-popover-content-available-height))] w-[22rem] max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-lg p-0 motion-reduce:!animate-none">
+        <div className="flex items-center justify-between gap-2 border-b px-4 py-1.5">
+          <p className="text-sm font-semibold">Notifications</p>
+          <div className="flex gap-1">
+            <button type="button" onClick={() => runAction(() => markAllRead(username))} className={actionClass}
+              aria-label="Mark all read" title="Mark all read">
+              <Check aria-hidden="true" className="size-4" />
             </button>
-            <button
-              onClick={() => clearAll(username)}
-              className="grid size-10 place-items-center rounded text-muted-foreground hover:text-destructive transition-colors"
-              title="Clear all"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
+            <button type="button" onClick={() => runAction(() => clearAll(username))} className={cn(actionClass, "hover:text-destructive")}
+              aria-label="Clear all" title="Clear all">
+              <Trash2 aria-hidden="true" className="size-4" />
             </button>
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto">
-          {items.length === 0 ? (
-            <p className="text-xs text-muted-foreground font-body italic p-4 text-center">
-              No notifications.
+        {actionError && <p role="alert" className="border-b px-4 py-2 text-sm text-destructive">{actionError}</p>}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {list.isPending ? (
+            <p role="status" className="flex items-center justify-center gap-2 p-6 text-sm text-muted-foreground">
+              <Loader2 aria-hidden="true" className="size-4 motion-safe:animate-spin" /> Loading notifications…
             </p>
+          ) : list.isError && !items.length ? (
+            <div className="space-y-2 p-5 text-center text-sm">
+              <p role="status">Notifications could not be loaded.</p>
+              <button type="button" className="min-h-11 rounded-md px-3 underline hover:bg-muted" onClick={() => void list.refetch()}>Try again</button>
+            </div>
+          ) : !items.length ? (
+            <p className="p-6 text-center text-sm text-muted-foreground">No notifications.</p>
           ) : (
-            items.slice(0, 30).map((n) => {
-              const Icon = KIND_ICON[n.kind] ?? Info;
-              const color = KIND_COLOR[n.kind] ?? "text-muted-foreground";
-              const inner = (
-                <div
-                  key={n.id}
-                  onClick={() => markRead(n.id)}
-                  className={`flex items-start gap-2 px-3 py-2 border-b border-border/50 cursor-pointer hover:bg-muted/40 transition-colors ${
-                    n.read ? "opacity-60" : ""
-                  }`}
-                >
-                  <Icon className={`h-3.5 w-3.5 mt-0.5 flex-shrink-0 ${color}`} />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-heading text-foreground truncate">{n.title}</p>
-                    {n.body && <p className="text-[11px] text-muted-foreground font-body line-clamp-2 mt-0.5">{n.body}</p>}
-                    <p className="text-[9px] font-display tracking-wider text-muted-foreground/70 uppercase mt-0.5">
-                      {new Date(n.createdAt).toLocaleString()} · {n.sender ?? "system"}
-                    </p>
-                  </div>
-                  {!n.read && <div className="h-1.5 w-1.5 rounded-full bg-primary mt-1.5 flex-shrink-0" />}
-                </div>
-              );
-              return n.link ? (
-                <Link key={n.id} to={n.link} onClick={() => markRead(n.id)}>
-                  {inner}
-                </Link>
-              ) : (
-                inner
-              );
-            })
+            <ul className="divide-y divide-border">
+              {items.slice(0, 30).map(notification => {
+                const { id, kind, read, title, body, createdAt, sender, link } = notification;
+                const Icon = KIND_ICON[kind] ?? Info;
+                const inner = <>
+                  <Icon aria-hidden="true" className={cn("mt-0.5 size-4 shrink-0", KIND_COLOR[kind])} />
+                  <span className="min-w-0 flex-1 space-y-1">
+                    <span className={cn("block break-words text-sm leading-snug", !read && "font-semibold")}>{title}</span>
+                    {body && <span className="line-clamp-2 break-words text-xs leading-relaxed text-muted-foreground">{body}</span>}
+                    <span className="block break-words text-xs text-muted-foreground">
+                      <time dateTime={createdAt}>{new Date(createdAt).toLocaleString()}</time> · {sender ?? "system"}
+                    </span>
+                  </span>
+                  {!read && <><span className="sr-only">Unread</span><span aria-hidden="true" className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" /></>}
+                </>;
+                const className = cn(rowClass, !read && "bg-primary/5");
+                return <li key={id}>
+                  {link ? <Link to={link} className={className} onClick={() => {
+                    if (!read) runAction(() => markRead(id));
+                    followedReview.current = link.startsWith("/management?tab=authorship&");
+                    setOpen(false);
+                  }}>{inner}</Link> : read ? <div className="flex items-start gap-3 px-4 py-3">{inner}</div> :
+                    <button type="button" className={className} onClick={() => runAction(() => markRead(id))}>{inner}</button>}
+                </li>;
+              })}
+            </ul>
           )}
         </div>
       </PopoverContent>

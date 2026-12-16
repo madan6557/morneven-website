@@ -1,6 +1,6 @@
 import { type CSSProperties, type ChangeEvent, type ReactNode, type UIEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import {
   ArrowDownAZ,
@@ -136,6 +136,7 @@ const providers: Array<{ value: BotProvider; label: string }> = [
   { value: "deepseek", label: "DeepSeek" },
   { value: "zhipu", label: "Zhipu" },
   { value: "vllm", label: "vLLM" },
+  { value: "custom", label: "Private CLI" },
 ];
 const normalProviders = providers.filter((provider) => provider.value !== "openrouter") as Array<{ value: Exclude<BotProvider, "openrouter">; label: string }>;
 const providerValues = new Set(providers.map((provider) => provider.value));
@@ -278,7 +279,37 @@ const defaultModelIds: Partial<Record<BotProvider, string>> = {
   deepseek: "deepseek-chat",
   zhipu: "glm-4.5",
   vllm: "local-model",
+  custom: "gemini-4-hydrogen-low",
 };
+
+type PrivateCliEffort = "low" | "medium" | "high" | "xhigh";
+
+const privateCliModelFamilies: Array<{ id: string; label: string; efforts: PrivateCliEffort[] }> = [
+  { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen", efforts: ["low", "medium", "high", "xhigh"] },
+  { id: "gemini-4-neon", label: "Gemini 4 Neon", efforts: ["low", "medium", "high", "xhigh"] },
+  { id: "gemini-4-carbon", label: "Gemini 4 Carbon", efforts: ["low", "medium", "high"] },
+  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", efforts: ["low", "medium", "high"] },
+  { id: "claude-opus-5-5", label: "Claude Opus 5.5", efforts: ["low", "medium", "high"] },
+];
+
+const privateCliEffortLabels: Record<PrivateCliEffort, string> = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  xhigh: "XHigh",
+};
+
+function parsePrivateCliModel(modelId: string): { familyId: string; effort: PrivateCliEffort } {
+  const normalized = modelId.trim().toLowerCase().replace(/^custom\//, "");
+  for (const family of privateCliModelFamilies) {
+    for (const effort of family.efforts) {
+      if (normalized === `${family.id}-${effort}`) {
+        return { familyId: family.id, effort };
+      }
+    }
+  }
+  return { familyId: "", effort: "low" };
+}
 
 const analyticsKeyProviders = new Set<BotProvider>(["openai", "anthropic"]);
 
@@ -627,12 +658,12 @@ function mergeRecord(base: JsonRecord, patch: JsonRecord): JsonRecord {
 
 function createDefaultChannels(): JsonRecord {
   return {
-    telegram: { enabled: false, token: "", allowFrom: ["*"], proxy: "" },
-    whatsapp: { enabled: false, bridgeUrl: "ws://localhost:3001", allowFrom: [] },
-    discord: { enabled: false, token: "", applicationId: "", guildIds: [], channelIds: [] },
-    slack: { enabled: false, botToken: "", appToken: "", signingSecret: "", channelIds: [] },
-    feishu: { enabled: false, appId: "", appSecret: "", verificationToken: "", encryptKey: "" },
-    dingtalk: { enabled: false, webhookUrl: "", secret: "", allowFrom: [] },
+    telegram: { enabled: false, token: "", allowFrom: ["*"], ownerIds: [], ownerOnly: false, proxy: "" },
+    whatsapp: { enabled: false, bridgeUrl: "ws://localhost:3001", allowFrom: [], ownerIds: [], ownerOnly: false },
+    discord: { enabled: false, token: "", applicationId: "", guildIds: [], channelIds: [], ownerIds: [], ownerOnly: false },
+    slack: { enabled: false, botToken: "", appToken: "", signingSecret: "", channelIds: [], ownerIds: [], ownerOnly: false },
+    feishu: { enabled: false, appId: "", appSecret: "", verificationToken: "", encryptKey: "", ownerIds: [], ownerOnly: false },
+    dingtalk: { enabled: false, webhookUrl: "", secret: "", allowFrom: [], ownerIds: [], ownerOnly: false },
   };
 }
 
@@ -1950,6 +1981,7 @@ export default function BotManagerPage() {
             <h1 className="font-display text-3xl uppercase tracking-[0.14em] text-primary md:text-4xl">Bot Manager</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline"><Link to="/bot-manager/runtimes">Pair Runtime</Link></Button>
             <Badge variant={syncStateVariant}>{syncState}</Badge>
             <Button type="button" onClick={() => void syncRuntime()} disabled={loading || busy === "sync" || syncUnavailable || syncBlockedByLocalDraft}>
               {busy === "sync" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
@@ -2215,9 +2247,7 @@ export default function BotManagerPage() {
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-heading text-sm text-foreground">{provider.label}</span>
                           {isActive && <Badge className="text-[10px]">Active</Badge>}
-                          {provider.value === "openrouter" ? (
-                            providerAccounts.some((account) => account.provider === provider.value) ? <Badge variant="outline" className="text-[10px]">Configured</Badge> : <Badge variant="destructive" className="text-[10px]">Missing</Badge>
-                          ) : credential?.configured ? (
+                          {providerAccounts.some((account) => account.provider === provider.value) || credential?.configured ? (
                             <Badge variant="outline" className="text-[10px]">Configured</Badge>
                           ) : (
                             <Badge variant="destructive" className="text-[10px]">Missing</Badge>
@@ -2989,25 +3019,31 @@ function ProviderAccountsSection({
 
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
         {visibleAccounts.map((account) => {
-          const isActive = account.isActive || activeProviderAccountId === account.id;
+          const isRuntimeActive =
+            activeProvider === account.provider &&
+            (activeProviderAccountId ? activeProviderAccountId === account.id : account.isActive);
+          const isProviderDefault = account.isActive;
           return (
-            <div key={account.id} className={cn("rounded-sm border border-border/70 bg-card/60 p-3", isActive && "border-primary")}>
+            <div key={account.id} className={cn("rounded-sm border border-border/70 bg-card/60 p-3", isRuntimeActive && "border-primary")}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate font-heading text-sm text-foreground">{account.name}</p>
                   <p className="truncate text-xs text-muted-foreground">{account.keyPreview} / {account.modelId}</p>
                   {account.tags.length > 0 && <p className="mt-1 truncate text-xs text-muted-foreground">{account.tags.join(", ")}</p>}
                 </div>
-                {isActive && <Badge>Default</Badge>}
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {isRuntimeActive && <Badge>Active</Badge>}
+                  {!isRuntimeActive && isProviderDefault && <Badge variant="outline">Default</Badge>}
+                </div>
               </div>
               <div className="mt-3 grid gap-2 sm:grid-cols-3">
                 <Button type="button" size="sm" variant="outline" onClick={() => onDraftChange({ id: account.id, provider: account.provider as BotProvider, name: account.name, apiKey: "", keyPreview: account.keyPreview, apiBase: account.apiBase, modelId: account.modelId, tags: account.tags, notes: account.notes })}>
                   <Pencil className="mr-2 h-4 w-4" />Edit
                 </Button>
-                <Button type="button" size="sm" onClick={() => onActivate(account)} disabled={!canUseCredentialGate || isActive || Boolean(busy)}>
-                  <Power className="mr-2 h-4 w-4" />{isActive ? "Default" : "Activate"}
+                <Button type="button" size="sm" onClick={() => onActivate(account)} disabled={!canUseCredentialGate || isRuntimeActive || Boolean(busy)}>
+                  <Power className="mr-2 h-4 w-4" />{isRuntimeActive ? "Active" : "Activate"}
                 </Button>
-                <Button type="button" size="sm" variant="destructive" onClick={() => onDelete(account)} disabled={!canUseCredentialGate || isActive || Boolean(busy)}>
+                <Button type="button" size="sm" variant="destructive" onClick={() => onDelete(account)} disabled={!canUseCredentialGate || isRuntimeActive || isProviderDefault || Boolean(busy)}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
@@ -3018,22 +3054,93 @@ function ProviderAccountsSection({
       </div>
 
       <div className="mt-4 rounded-sm border border-border/70 bg-background/40 p-3">
-        <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
-          <Field label="Account Name" value={draft.name} onChange={(name) => onDraftChange({ ...draft, name })} placeholder={`${providerLabel} default`} />
-          <Field label="Model ID" value={draft.modelId} onChange={(modelId) => onDraftChange({ ...draft, modelId })} placeholder={defaultModelIds[selectedProvider] ?? "model-id"} />
-          <Field label="API Base" value={draft.apiBase} onChange={(apiBase) => onDraftChange({ ...draft, apiBase })} placeholder="Optional provider base URL" />
-        </div>
-        <div className="mt-4 grid items-end gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-          <TagField label="Tags" value={draft.tags} onChange={(tags) => onDraftChange({ ...draft, tags })} placeholder="production, reasoning" />
-          <Field label="Notes" value={draft.notes} onChange={(notes) => onDraftChange({ ...draft, notes })} />
-          <Button type="button" className="h-10 whitespace-nowrap" onClick={onSave} disabled={!draft.name.trim() || (!draft.id && !draft.apiKey.trim()) || !draft.modelId.trim() || !canUseCredentialGate || Boolean(busy)}>
-            <Save className="mr-2 h-4 w-4" />
-            {draft.id ? "Update account" : "Create account"}
-          </Button>
-        </div>
-        <div className="mt-4">
-          <SecretField label="API Key / Token" value={draft.apiKey || (draft.id && draft.keyPreview ? { __botManagerSecret: true, configured: true, preview: draft.keyPreview } : "")} onChange={(apiKey) => onDraftChange({ ...draft, apiKey: typeof apiKey === "string" ? apiKey : "" })} name={`bot-manager-${selectedProvider}-account-api-key`} placeholder="Enter provider API key or token" />
-        </div>
+        {selectedProvider === "custom" && (() => {
+          const parsedCli = parsePrivateCliModel(draft.modelId);
+          const activeFamily = privateCliModelFamilies.find((family) => family.id === parsedCli.familyId);
+          const supportedEfforts: PrivateCliEffort[] = activeFamily?.efforts ?? ["low", "medium", "high", "xhigh"];
+          return (
+            <div className="mb-4 rounded-sm border border-border/60 bg-card/40 p-3">
+              <div className="grid items-end gap-3 md:grid-cols-2">
+                <label className="space-y-1.5">
+                  <span className="text-xs uppercase tracking-[0.12em] text-muted-foreground">CLI Model</span>
+                  <select
+                    className={inputClass}
+                    value={parsedCli.familyId}
+                    onChange={(event) => {
+                      const nextFamily = privateCliModelFamilies.find((family) => family.id === event.target.value);
+                      if (!nextFamily) return;
+                      const nextEffort = nextFamily.efforts.includes(parsedCli.effort)
+                        ? parsedCli.effort
+                        : nextFamily.efforts[nextFamily.efforts.length - 1];
+                      onDraftChange({ ...draft, modelId: `${nextFamily.id}-${nextEffort}` });
+                    }}
+                  >
+                    {!parsedCli.familyId && <option value="">Custom model ID</option>}
+                    {privateCliModelFamilies.map((family) => (
+                      <option key={family.id} value={family.id}>{family.label}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="space-y-1.5">
+                  <span className="block text-xs uppercase tracking-[0.12em] text-muted-foreground">Effort</span>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {(["low", "medium", "high", "xhigh"] as PrivateCliEffort[]).map((effort) => {
+                      const supported = supportedEfforts.includes(effort);
+                      const selected = Boolean(activeFamily) && parsedCli.effort === effort;
+                      return (
+                        <Button
+                          key={effort}
+                          type="button"
+                          size="sm"
+                          variant={selected ? "default" : "outline"}
+                          disabled={!supported}
+                          onClick={() => {
+                            const familyId = activeFamily?.id ?? privateCliModelFamilies[0].id;
+                            onDraftChange({ ...draft, modelId: `${familyId}-${effort}` });
+                          }}
+                        >
+                          {privateCliEffortLabels[effort]}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Create multiple Private CLI presets (e.g. Hydrogen Low for Sola, Hydrogen Medium for Sora), then assign each personality in Personalities &gt; Settings &gt; Runtime Provider Assignment.
+              </p>
+            </div>
+          );
+        })()}
+        {(() => {
+          const canReusePrivateCliToken = selectedProvider === "custom" && visibleAccounts.length > 0;
+          return (
+            <>
+              <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <Field label="Account Name" value={draft.name} onChange={(name) => onDraftChange({ ...draft, name })} placeholder={selectedProvider === "custom" ? "e.g. Hydrogen Medium (Sora)" : `${providerLabel} default`} />
+                <Field label="Model ID" value={draft.modelId} onChange={(modelId) => onDraftChange({ ...draft, modelId })} placeholder={defaultModelIds[selectedProvider] ?? "model-id"} />
+                <Field label="API Base" value={draft.apiBase} onChange={(apiBase) => onDraftChange({ ...draft, apiBase })} placeholder={canReusePrivateCliToken ? "Blank = reuse local Private CLI bridge URL" : "Optional provider base URL"} />
+              </div>
+              <div className="mt-4 grid items-end gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                <TagField label="Tags" value={draft.tags} onChange={(tags) => onDraftChange({ ...draft, tags })} placeholder="production, reasoning" />
+                <Field label="Notes" value={draft.notes} onChange={(notes) => onDraftChange({ ...draft, notes })} />
+                <Button type="button" className="h-10 whitespace-nowrap" onClick={onSave} disabled={!draft.name.trim() || (!draft.id && !draft.apiKey.trim() && !canReusePrivateCliToken) || !draft.modelId.trim() || !canUseCredentialGate || Boolean(busy)}>
+                  <Save className="mr-2 h-4 w-4" />
+                  {draft.id ? "Update account" : "Create account"}
+                </Button>
+              </div>
+              <div className="mt-4">
+                <SecretField
+                  label="API Key / Token"
+                  value={draft.apiKey || (draft.id && draft.keyPreview ? { __botManagerSecret: true, configured: true, preview: draft.keyPreview } : "")}
+                  onChange={(apiKey) => onDraftChange({ ...draft, apiKey: typeof apiKey === "string" ? apiKey : "" })}
+                  name={`bot-manager-${selectedProvider}-account-api-key`}
+                  placeholder={canReusePrivateCliToken && !draft.id ? "Leave blank to reuse local Private CLI bridge token" : "Enter provider API key or token"}
+                />
+              </div>
+            </>
+          );
+        })()}
         {draft.id && <div className="mt-3 flex justify-end"><Button type="button" variant="outline" onClick={() => onProviderChange(selectedProvider)}>Cancel</Button></div>}
       </div>
     </div>
@@ -3682,6 +3789,31 @@ function ChannelFields({
     };
   }, [applyTopicResponse, channel, identityId]);
 
+  const ownerIds = readStringArray(config.ownerIds);
+  const ownerOnly = Boolean(config.ownerOnly);
+  const ownerIdMatchSet = new Set(ownerIds.map((id) => id.trim().replace(/^@/, "").toLowerCase()).filter(Boolean));
+  const isAllowedTagInactive = (tag: string) => {
+    if (!ownerOnly) return false;
+    return !ownerIdMatchSet.has(tag.trim().replace(/^@/, "").toLowerCase());
+  };
+  const ownerOnlyToggle = (
+    <div className="flex items-center gap-2">
+      <span className={cn("text-[10px] uppercase tracking-[0.12em]", ownerOnly ? "text-primary" : "text-muted-foreground")}>
+        Owner Only
+      </span>
+      <CompactSwitch
+        ariaLabel="Toggle Owner Only mode"
+        value={ownerOnly}
+        onChange={(nextOwnerOnly) => onUpdate({ ownerOnly: nextOwnerOnly })}
+      />
+    </div>
+  );
+  const ownerOnlyHelper = ownerOnly
+    ? ownerIds.length === 0
+      ? "Owner Only active, but Owner User IDs is empty. Add at least one Owner ID below before syncing."
+      : "Owner Only active: only IDs matching Owner User IDs are active at runtime; other saved IDs stay paused."
+    : undefined;
+
   if (channel === "telegram") {
     return (
       <div className="space-y-4">
@@ -3690,8 +3822,17 @@ function ChannelFields({
             <SecretField label="Token" value={config.token} onChange={(token) => onUpdate({ token })} name="bot-manager-telegram-token" placeholder="Enter Telegram bot token" />
             <Field label="Proxy" value={readString(config.proxy)} onChange={(proxy) => onUpdate({ proxy })} placeholder="Optional proxy URL" />
           </div>
-          <div>
-            <TagField label="Allowed User IDs" value={readStringArray(config.allowFrom)} onChange={(allowFrom) => onUpdate({ allowFrom })} placeholder="* or user ID" />
+          <div className="space-y-3">
+            <TagField
+              label="Allowed User IDs"
+              value={readStringArray(config.allowFrom)}
+              onChange={(allowFrom) => onUpdate({ allowFrom })}
+              placeholder="* or user ID"
+              headerAction={ownerOnlyToggle}
+              isTagInactive={isAllowedTagInactive}
+              helperText={ownerOnlyHelper}
+            />
+            <TagField label="Owner User IDs" value={ownerIds} onChange={(nextOwnerIds) => onUpdate({ ownerIds: nextOwnerIds })} placeholder="Numeric Telegram user ID" />
           </div>
         </div>
         <TelegramTopicLockPanel
@@ -3713,7 +3854,15 @@ function ChannelFields({
     return (
       <div className="grid gap-3 md:grid-cols-2">
         <Field label="Bridge URL" value={readString(config.bridgeUrl, "ws://localhost:3001")} onChange={(bridgeUrl) => onUpdate({ bridgeUrl })} />
-        <TagField label="Allowed Numbers" value={readStringArray(config.allowFrom)} onChange={(allowFrom) => onUpdate({ allowFrom })} />
+        <TagField
+          label="Allowed Numbers"
+          value={readStringArray(config.allowFrom)}
+          onChange={(allowFrom) => onUpdate({ allowFrom })}
+          headerAction={ownerOnlyToggle}
+          isTagInactive={isAllowedTagInactive}
+          helperText={ownerOnlyHelper}
+        />
+        <TagField label="Owner User IDs" value={ownerIds} onChange={(nextOwnerIds) => onUpdate({ ownerIds: nextOwnerIds })} placeholder="Owner phone number / JID" />
       </div>
     );
   }
@@ -3725,6 +3874,7 @@ function ChannelFields({
         <Field label="Application ID" value={readString(config.applicationId)} onChange={(applicationId) => onUpdate({ applicationId })} />
         <TagField label="Guild IDs" value={readStringArray(config.guildIds)} onChange={(guildIds) => onUpdate({ guildIds })} />
         <TagField label="Channel IDs" value={readStringArray(config.channelIds)} onChange={(channelIds) => onUpdate({ channelIds })} />
+        <TagField label="Owner User IDs" value={ownerIds} onChange={(nextOwnerIds) => onUpdate({ ownerIds: nextOwnerIds })} placeholder="Discord user ID" />
       </div>
     );
   }
@@ -3736,6 +3886,7 @@ function ChannelFields({
         <SecretField label="App Token" value={config.appToken} onChange={(appToken) => onUpdate({ appToken })} name="bot-manager-slack-app-token" />
         <SecretField label="Signing Secret" value={config.signingSecret} onChange={(signingSecret) => onUpdate({ signingSecret })} name="bot-manager-slack-signing-secret" />
         <TagField label="Channel IDs" value={readStringArray(config.channelIds)} onChange={(channelIds) => onUpdate({ channelIds })} />
+        <TagField label="Owner User IDs" value={ownerIds} onChange={(nextOwnerIds) => onUpdate({ ownerIds: nextOwnerIds })} placeholder="Slack member ID (e.g. U0123...)" />
       </div>
     );
   }
@@ -3747,6 +3898,7 @@ function ChannelFields({
         <SecretField label="App Secret" value={config.appSecret} onChange={(appSecret) => onUpdate({ appSecret })} name="bot-manager-feishu-app-secret" />
         <SecretField label="Verification Token" value={config.verificationToken} onChange={(verificationToken) => onUpdate({ verificationToken })} name="bot-manager-feishu-verification-token" />
         <SecretField label="Encrypt Key" value={config.encryptKey} onChange={(encryptKey) => onUpdate({ encryptKey })} name="bot-manager-feishu-encrypt-key" />
+        <TagField label="Owner User IDs" value={ownerIds} onChange={(nextOwnerIds) => onUpdate({ ownerIds: nextOwnerIds })} placeholder="Feishu open_id / user_id" />
       </div>
     );
   }
@@ -3755,7 +3907,15 @@ function ChannelFields({
     <div className="grid gap-3 md:grid-cols-2">
       <SecretField label="Webhook URL" value={config.webhookUrl} onChange={(webhookUrl) => onUpdate({ webhookUrl })} name="bot-manager-dingtalk-webhook-url" />
       <SecretField label="Secret" value={config.secret} onChange={(secret) => onUpdate({ secret })} name="bot-manager-dingtalk-secret" />
-      <TagField label="Allowed Senders" value={readStringArray(config.allowFrom)} onChange={(allowFrom) => onUpdate({ allowFrom })} />
+      <TagField
+        label="Allowed Senders"
+        value={readStringArray(config.allowFrom)}
+        onChange={(allowFrom) => onUpdate({ allowFrom })}
+        headerAction={ownerOnlyToggle}
+        isTagInactive={isAllowedTagInactive}
+        helperText={ownerOnlyHelper}
+      />
+      <TagField label="Owner User IDs" value={ownerIds} onChange={(nextOwnerIds) => onUpdate({ ownerIds: nextOwnerIds })} placeholder="DingTalk user ID" />
     </div>
   );
 }
@@ -4615,7 +4775,7 @@ function ToggleControl({ label, description, value, disabled = false, onChange }
         {description && <span className="mt-1 block text-xs normal-case tracking-normal text-muted-foreground/75">{description}</span>}
       </span>
       <span className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors", value ? "bg-primary" : "bg-muted")}>
-        <span className={cn("absolute top-1 h-4 w-4 rounded-full bg-background transition-transform", value ? "translate-x-6" : "translate-x-1")} />
+        <span className={cn("absolute left-0 top-1 h-4 w-4 rounded-full bg-background transition-transform", value ? "translate-x-6" : "translate-x-1")} />
       </span>
     </button>
   );
@@ -4628,10 +4788,10 @@ function CompactSwitch({ ariaLabel, value, disabled = false, onChange }: { ariaL
       aria-label={ariaLabel}
       aria-pressed={value}
       disabled={disabled}
-      className={cn("relative h-7 w-12 rounded-full border border-border/70 transition-colors", value ? "bg-primary" : "bg-muted/30", disabled ? "cursor-not-allowed opacity-75" : "hover:border-primary/70")}
+      className={cn("relative h-6 w-11 shrink-0 rounded-full border border-border/70 transition-colors", value ? "bg-primary" : "bg-muted/30", disabled ? "cursor-not-allowed opacity-75" : "hover:border-primary/70")}
       onClick={() => onChange(!value)}
     >
-      <span className={cn("absolute top-1 h-5 w-5 rounded-full bg-background shadow-sm transition-transform", value ? "translate-x-5" : "translate-x-1")} />
+      <span className={cn("absolute left-0 top-[3px] h-4 w-4 rounded-full bg-background shadow-sm transition-transform", value ? "translate-x-[23px]" : "translate-x-[3px]")} />
     </button>
   );
 }
@@ -4853,19 +5013,27 @@ function TagField({
   onChange,
   placeholder,
   readOnly = false,
+  headerAction,
+  isTagInactive,
+  helperText,
 }: {
   label: string;
   value: string[];
   onChange: (value: string[]) => void;
   placeholder?: string;
   readOnly?: boolean;
+  headerAction?: ReactNode;
+  isTagInactive?: (tag: string) => boolean;
+  helperText?: string;
 }) {
   return (
     <div className="block space-y-2">
-      <div className="flex min-h-[18px] items-center">
+      <div className="flex min-h-[18px] flex-wrap items-center justify-between gap-2">
         <span className="text-xs uppercase tracking-[0.12em] text-muted-foreground">{label}</span>
+        {headerAction}
       </div>
-      <TagInput value={value} onChange={onChange} placeholder={placeholder} readOnly={readOnly} className="mt-0" />
+      <TagInput value={value} onChange={onChange} placeholder={placeholder} readOnly={readOnly} isTagInactive={isTagInactive} className="mt-0" />
+      {helperText && <p className="text-xs text-muted-foreground">{helperText}</p>}
     </div>
   );
 }

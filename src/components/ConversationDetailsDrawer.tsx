@@ -11,12 +11,12 @@ type Props = {
 
 export function ConversationDetailsDrawer({ conversation, myRole, onSettings }: Props) {
   if (!conversation) {
-    return <aside className="hidden xl:flex h-full flex-col border border-border/70 bg-card/70 p-4 text-sm text-muted-foreground"><p className="font-heading text-xs uppercase tracking-[0.14em] text-foreground">Details</p><p className="mt-4 leading-6">Select a conversation to see its members.</p></aside>;
+    return <aside className="flex h-full flex-col border border-border/70 bg-card/70 p-4 text-sm text-muted-foreground"><p className="font-heading text-xs uppercase tracking-[0.14em] text-foreground">Details</p><p className="mt-4 leading-6">Select a conversation to see its members.</p></aside>;
   }
   const activeMembers = conversation.members.filter((member) => member.status === "active");
   const policy = conversation.botPolicy;
   return (
-    <aside className="hidden xl:flex h-full min-h-0 flex-col overflow-hidden border border-border/70 bg-card/70">
+    <aside className="flex h-full min-h-0 flex-col overflow-hidden border border-border/70 bg-card/70">
       <div className="border-b border-border/70 bg-background/35 p-4">
         <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="font-heading truncate text-sm text-foreground">{conversation.name}</p><p className="mt-1 text-[10px] font-display uppercase tracking-wider text-muted-foreground">Conversation details</p></div><Button type="button" variant="ghost" size="sm" onClick={onSettings} className="h-8 px-2" aria-label="Open conversation settings"><Settings className="h-3.5 w-3.5" /></Button></div>
         <div className="mt-3 flex flex-wrap gap-1.5"><Badge variant="outline" className="text-[9px] font-display tracking-wider">{conversation.kind.toUpperCase()}</Badge>{myRole && <Badge className="gap-1 text-[9px] font-display tracking-wider">{myRole === "owner" ? <Crown className="h-2.5 w-2.5" /> : <Shield className="h-2.5 w-2.5" />}{myRole.toUpperCase()}</Badge>}</div>

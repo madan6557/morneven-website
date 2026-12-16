@@ -61,6 +61,23 @@ export interface AvailableBot {
   personalityMode: ChatBotPolicyMode;
   effectiveAllowed: boolean;
   denialReason?: string;
+  username?: string;
+  canManageContent?: boolean;
+  online?: boolean;
+}
+
+export type DirectoryBot = { id: string; name: string; description: string; username: string | null };
+export type BotRunStatus = { id: string; triggerMessageId: string; botName: string; status: string };
+export const listBotDirectory = () => apiRequest<DirectoryBot[]>("/bot-manager/owned/directory");
+export const listBotRunStatus = (id: string) => apiRequest<BotRunStatus[]>(`/chat/conversations/${id}/bot-runs`);
+export const createBotDm = (botId: string) => apiRequest<Conversation>("/chat/bot-dm", { method: "POST", body: { botId } });
+
+export function listMessageWindow(id: string, options: { cursor?: number | "latest"; around?: string; q?: string } = { cursor: "latest" }) {
+  const params = new URLSearchParams();
+  if (options.cursor) params.set("cursor", String(options.cursor));
+  if (options.around) params.set("around", options.around);
+  if (options.q) params.set("q", options.q);
+  return apiRequest<{ messages: ChatMessage[]; nextCursor: number | null }>(`/chat/conversations/${id}/messages?${params}`);
 }
 
 export interface ChatBotRun {
@@ -91,6 +108,7 @@ export interface Conversation {
   members: ConversationMember[];
   source?: { teamId?: string; track?: PersonnelTrack; institute?: boolean };
   systemManaged?: boolean;
+  memberBotId?: string | null;
   createdBy: string;
   createdAt: string;
   botPolicy?: ConversationBotPolicy;
@@ -405,11 +423,7 @@ export function listMessages(conversationId: string): ChatMessage[] {
 }
 
 export async function listMessagesRemote(conversationId: string): Promise<ChatMessage[]> {
-  const messages = unwrapPageItems(
-    await apiRequest<ChatMessage[] | BackendPage<ChatMessage>>(
-      `/chat/conversations/${conversationId}/messages?page=1&pageSize=200`,
-    ),
-  ).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const { messages } = await listMessageWindow(conversationId);
   messageCache.set(conversationId, messages);
   return messages;
 }
@@ -472,6 +486,7 @@ export async function sendMessageRemote(
   attachments?: ChatAttachment[],
   replyTo?: ReplyPreview,
   clientId?: string,
+  botContent = false,
 ): Promise<ChatMessage> {
   const message = await apiRequest<ChatMessage>("/chat/messages", {
     method: "POST",
@@ -479,6 +494,7 @@ export async function sendMessageRemote(
       conversationId,
       ...(clientId ? { clientId } : {}),
       text,
+      ...(botContent ? { botContent } : {}),
       attachments: attachments ?? [],
       ...(replyTo ? { replyTo } : {}),
     },
@@ -496,11 +512,12 @@ export async function sendMessageWithRetryRemote(
   attachments?: ChatAttachment[],
   replyTo?: ReplyPreview,
   clientId = uid("client"),
+  botContent = false,
 ): Promise<ChatMessage> {
   let lastError: unknown;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      return await sendMessageRemote(conversationId, text, attachments, replyTo, clientId);
+      return await sendMessageRemote(conversationId, text, attachments, replyTo, clientId, botContent);
     } catch (error) {
       lastError = error;
       if (attempt < 2) await new Promise((resolve) => window.setTimeout(resolve, 250 * (attempt + 1)));

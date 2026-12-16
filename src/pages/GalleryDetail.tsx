@@ -7,6 +7,7 @@ import { AuthenticatedImage } from "@/components/AuthenticatedImage";
 import { AuthenticatedVideo } from "@/components/AuthenticatedVideo";
 import type { GalleryItem } from "@/types";
 import { useAuth } from "@/contexts/AuthContext";
+import { ContentAuthorshipPanel, useContentAuthorship } from "@/components/ContentAuthorship";
 import MentionInput from "@/components/MentionInput";
 import { extractMentions, renderWithMentions } from "@/lib/mentions";
 import { formatCompactNumber } from "@/lib/formatNumber";
@@ -20,6 +21,9 @@ export default function GalleryDetail() {
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
   const { role, username } = useAuth();
+  const target = id ? { entityType: "gallery" as const, entityId: id } : undefined;
+  const authorship = useContentAuthorship(target);
+  const canInteract = Boolean(authorship.data?.interactionsEnabled);
 
   useEffect(() => {
     let active = true;
@@ -57,7 +61,7 @@ export default function GalleryDetail() {
   }
 
   const handleComment = async () => {
-    if (!commentText.trim() || role === "guest") return;
+    if (!commentText.trim() || role === "guest" || !canInteract) return;
     const text = commentText.trim();
     const updated = await addComment(item.id, username, text, extractMentions(text));
     if (updated) setItem({ ...updated });
@@ -65,7 +69,7 @@ export default function GalleryDetail() {
   };
 
   const handleReply = async (commentId: string) => {
-    if (!replyText.trim() || role === "guest") return;
+    if (!replyText.trim() || role === "guest" || !canInteract) return;
     const text = replyText.trim();
     const updated = await addReply(item.id, commentId, username, text, extractMentions(text));
     if (updated) setItem({ ...updated });
@@ -74,7 +78,7 @@ export default function GalleryDetail() {
   };
 
   const handleReaction = async (reaction: "like" | "dislike") => {
-    if (role === "guest") return;
+    if (role === "guest" || !canInteract) return;
     const nextReaction = item.viewerReaction === reaction ? null : reaction;
     const metrics = await setGalleryReaction(item.id, nextReaction);
     setItem((current) => current ? { ...current, ...metrics } : current);
@@ -115,6 +119,7 @@ export default function GalleryDetail() {
 
       <div className="space-y-2">
         <h1 className="font-display text-xl tracking-[0.1em] text-primary">{item.title.toUpperCase()}</h1>
+        {target && <ContentAuthorshipPanel target={target} showVerified />}
         <div className="mecha-line w-32" />
         <p className="text-sm font-body text-foreground/80 leading-relaxed">{item.caption}</p>
         {item.uploadedBy && (
@@ -127,7 +132,7 @@ export default function GalleryDetail() {
             <Eye className="h-3 w-3" />
             {formatCompactNumber(item.views)} views
           </span>
-          <button
+          {canInteract && <button
             type="button"
             aria-label="Like"
             aria-pressed={item.viewerReaction === "like"}
@@ -141,8 +146,8 @@ export default function GalleryDetail() {
           >
             <ThumbsUp className="h-3 w-3" />
             {formatCompactNumber(item.likes)}
-          </button>
-          <button
+          </button>}
+          {canInteract && <button
             type="button"
             aria-label="Dislike"
             aria-pressed={item.viewerReaction === "dislike"}
@@ -156,7 +161,7 @@ export default function GalleryDetail() {
           >
             <ThumbsDown className="h-3 w-3" />
             {formatCompactNumber(item.dislikes)}
-          </button>
+          </button>}
         </div> : null}
         <div className="flex gap-2 flex-wrap mt-2">
           {item.tags.map((tag) => (
@@ -169,7 +174,7 @@ export default function GalleryDetail() {
 
         <ArchiveLayout kind="gallery" id={item.id} entry={{}} />
       {/* Comments are server-side only and are intentionally omitted in desktop mode. */}
-      {!isDesktopApp ? <div className="space-y-4">
+      {!isDesktopApp && canInteract ? <div className="space-y-4">
         <h2 className="font-heading text-lg tracking-wider text-foreground uppercase flex items-center gap-2">
           <MessageCircle className="h-4 w-4" /> Discussion ({item.comments.length})
         </h2>
