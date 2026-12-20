@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { apiRequest, clearAuthTokens, getAccessToken, getRefreshToken, setAuthTokens } from "./restClient";
+import { apiRequest, apiUploadForm, clearAuthTokens, getAccessToken, getRefreshToken, setAuthTokens } from "./restClient";
 
 afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); });
 const json = (status: number, value: object = {}) => Response.json(value, { status });
@@ -62,4 +62,32 @@ it("coordinates two independent tabs through the origin lock", async () => {
   await Promise.all([apiRequest("/a"), second.apiRequest("/b")]);
   expect(request).toHaveBeenCalledTimes(2);
   expect(rotations).toBe(1);
+});
+
+it("shares rotation with a concurrent XMLHttpRequest upload", async () => {
+  setAuthTokens("old", "once");
+  let count = 0;
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (url.endsWith("/auth/refresh")) {
+      count++;
+      await new Promise(resolve => setTimeout(resolve, 15));
+      return json(200, { token: "fresh", refreshToken: "next" });
+    }
+    return json(new Headers(init.headers).get("Authorization") === "Bearer fresh" ? 200 : 401);
+  });
+  vi.stubGlobal("XMLHttpRequest", class {
+    upload = {};
+    status = 401;
+    responseText = "{}";
+    onload!: () => void;
+    open() {}
+    getResponseHeader() { return "application/json"; }
+    setRequestHeader(key: string, value: string) {
+      if (key === "Authorization" && value === "Bearer fresh") this.status = 200;
+    }
+    send() { queueMicrotask(() => this.onload()); }
+  });
+  await Promise.all([apiRequest("/me"), apiUploadForm("/upload", new FormData())]);
+  expect(count).toBe(1);
+  expect(getAccessToken()).toBe("fresh");
 });
