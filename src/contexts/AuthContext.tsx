@@ -1,3 +1,4 @@
+import { authGeneration } from "@/services/restClient";
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
 import type { UserRole } from "@/types";
 import {
@@ -140,8 +141,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (isDesktopApp) return;
+    if (!authGeneration() && !getAccessToken() && !getRefreshToken() && saved?.token && !hasDemoToken) {
+      setAuthTokens(saved.token, saved.refreshToken);
+    }
     const token = getAccessToken();
-    if (!saved?.token && !token) return;
+    if (!token) return;
 
     if (token?.startsWith("demo-token-")) {
       setIsAuthenticated(false);
@@ -157,9 +161,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     let cancelled = false;
+    const generation = authGeneration();
     apiRequest<BackendUser>("/auth/me")
       .then((user) => {
-        if (cancelled) return;
+        if (cancelled || generation !== authGeneration()) return;
         const next = normalizeUser(user);
         setIsAuthenticated(true);
         setUserId(next.userId);
@@ -169,8 +174,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setTrack(next.track);
       })
       .catch((error) => {
-        if (cancelled) return;
-        if (error instanceof ApiError && error.status === 429 && saved?.isAuthenticated) {
+        if (cancelled || (generation !== authGeneration() && getAccessToken())) return;
+        if (!(error instanceof ApiError) || error.status !== 401) {
+          if (!saved?.isAuthenticated) return;
           setIsAuthenticated(true);
           setUserId(saved.userId ?? null);
           setUsername(saved.username);
@@ -220,9 +226,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    if (saved?.token || saved?.refreshToken) {
-      setAuthTokens(saved.token ?? getAccessToken(), saved.refreshToken ?? getRefreshToken());
-    }
   }, [hasDemoToken, saved?.refreshToken, saved?.token]);
 
   useEffect(() => {

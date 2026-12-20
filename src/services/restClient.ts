@@ -124,7 +124,18 @@ export function getRefreshToken(): string | null {
   }
 }
 
+const SESSION_KEY = "morneven_auth_generation";
+export function authGeneration() {
+  try { return window.localStorage.getItem(SESSION_KEY); } catch { return null; }
+}
+
 export function setAuthTokens(token?: string | null, refreshToken?: string | null) {
+  if (typeof window === "undefined") return;
+  try { window.localStorage.setItem(SESSION_KEY, crypto.randomUUID()); } catch { /* Storage disabled */ }
+  storeTokens(token, refreshToken);
+}
+
+function storeTokens(token?: string | null, refreshToken?: string | null) {
   if (typeof window === "undefined") return;
   try {
     if (token) window.localStorage.setItem(TOKEN_KEY, token);
@@ -191,26 +202,39 @@ function unwrapPayload<T>(payload: unknown, status: number): T {
   return payload as T;
 }
 
-async function refreshAccessToken(): Promise<boolean> {
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) return false;
-
-  try {
-    const payload = await apiRequest<{ token?: string; refreshToken?: string }>("/auth/refresh", {
-      method: "POST",
-      body: { refreshToken },
-      auth: false,
-      retryOnUnauthorized: false,
-    });
-
-    if (!payload.token) return false;
-    setAuthTokens(payload.token, payload.refreshToken ?? refreshToken);
-    return true;
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 429) return false;
-    clearAuthTokens();
-    return false;
-  }
+// A rotated refresh token is single-use. Serialize uploads and fetches, including other tabs.
+let flight: { generation: string | null; promise: Promise<boolean> } | undefined;
+async function refreshAccessToken(sent: string | null, generation: string | null): Promise<boolean> {
+  if (generation !== authGeneration()) return false;
+  if (flight && flight.generation === generation) return flight.promise;
+  const rotate = async () => {
+    if (generation !== authGeneration()) return false;
+    if (sent !== getAccessToken()) return !!getAccessToken();
+    const refreshToken = getRefreshToken();
+    if (!refreshToken) return false;
+    const unchanged = () => generation === authGeneration() && refreshToken === getRefreshToken();
+    try {
+      const payload = await apiRequest<{ token?: string; refreshToken?: string }>("/auth/refresh", {
+        method: "POST", body: { refreshToken }, auth: false, retryOnUnauthorized: false,
+      });
+      if (!unchanged()) return generation === authGeneration() && !!getAccessToken();
+      if (!payload.token || !payload.refreshToken) throw new Error("Incomplete session response");
+      storeTokens(payload.token, payload.refreshToken);
+      return true;
+    } catch (error) {
+      if (!unchanged()) return generation === authGeneration() && !!getAccessToken();
+      if (error instanceof ApiError && error.status === 401) {
+        clearAuthTokens();
+        return false;
+      }
+      throw error;
+    }
+  };
+  const promise = typeof navigator !== "undefined" && navigator.locks
+    ? navigator.locks.request("morneven-auth-rotation", rotate) : rotate();
+  flight = { generation, promise };
+  try { return await promise; }
+  finally { if (flight?.promise === promise) flight = undefined; }
 }
 
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
@@ -229,8 +253,9 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     requestHeaders.set("Content-Type", "application/json");
   }
 
+  const generation = authGeneration();
+  const token = auth ? getAccessToken() : null;
   if (auth) {
-    const token = getAccessToken();
     if (token) requestHeaders.set("Authorization", `Bearer ${token}`);
   }
 
@@ -275,8 +300,8 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
 
   if (!response.ok) {
     if (response.status === 401 && auth && retryOnUnauthorized) {
-      const refreshed = await refreshAccessToken();
-      if (refreshed) {
+      const refreshed = await refreshAccessToken(token, generation);
+      if (refreshed && generation === authGeneration()) {
         return apiRequest<T>(path, { ...options, retryOnUnauthorized: false });
       }
     }
@@ -347,8 +372,9 @@ export async function apiUploadForm<T>(
     xhr.withCredentials = true;
     xhr.timeout = timeoutMs;
 
+    const generation = authGeneration();
+    const token = auth ? getAccessToken() : null;
     if (auth) {
-      const token = getAccessToken();
       if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
     }
 
@@ -364,8 +390,8 @@ export async function apiUploadForm<T>(
       if (xhr.status < 200 || xhr.status >= 300) {
         if (xhr.status === 401 && auth && retryOnUnauthorized) {
           try {
-            const refreshed = await refreshAccessToken();
-            if (refreshed) {
+            const refreshed = await refreshAccessToken(token, generation);
+            if (refreshed && generation === authGeneration()) {
               resolve(apiUploadForm<T>(path, form, { ...options, retryOnUnauthorized: false }));
               return;
             }
