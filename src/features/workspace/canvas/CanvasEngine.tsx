@@ -223,6 +223,11 @@ export const CanvasEngine = forwardRef<CanvasEngineHandle, {
   const gridSize = 24 * tf.zoom;
   const bw = Math.max(1, bounds.maxX - bounds.minX);
   const bh = Math.max(1, bounds.maxY - bounds.minY);
+  const supportsCssZoom =
+    typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("zoom", "2");
+  const panX = Math.round(tf.x);
+  const panY = Math.round(tf.y);
+  const inversePeerScale = Math.min(1.8, Math.max(0.7, 1 / tf.zoom));
 
   return (
     <div
@@ -238,41 +243,54 @@ export const CanvasEngine = forwardRef<CanvasEngineHandle, {
       className={`ws-canvas-grid relative h-full w-full select-none overflow-hidden focus:outline-none ${motionPaused ? "ws-motion-paused" : ""} ${panning ? "cursor-grabbing" : "cursor-grab"} ${className}`}
       style={{
         touchAction: "none",
-        backgroundPosition: `${tf.x}px ${tf.y}px`,
+        backgroundPosition: `${panX}px ${panY}px`,
         backgroundSize: `${gridSize}px ${gridSize}px`,
       }}
     >
-      {/* World space */}
+      {/* World space: separate pan layer and CSS zoom layer to keep text/borders sharp */}
       <div
-        className="absolute left-0 top-0 origin-top-left will-change-transform"
-        style={{
-          transform: `translate3d(${tf.x}px, ${tf.y}px, 0) scale(${tf.zoom})`,
-        }}
+        className="absolute left-0 top-0"
+        style={
+          supportsCssZoom
+            ? { left: `${panX}px`, top: `${panY}px` }
+            : { transform: `translate3d(${panX}px, ${panY}px, 0) scale(${tf.zoom})`, transformOrigin: "top left" }
+        }
       >
-        {svgLayer}
-        {children}
+        <div
+          className="relative origin-top-left"
+          style={supportsCssZoom ? { zoom: tf.zoom } : undefined}
+        >
+          {svgLayer}
+          {children}
 
-        {/* Live teammate cursors */}
-        {peers.filter((p) => p.cursor).map((peer) => (
-          <div
-            key={peer.username}
-            className="pointer-events-none absolute left-0 top-0 z-40 transition-transform duration-150"
-            style={{
-              transform: `translate3d(${peer.cursor!.x}px, ${peer.cursor!.y}px, 0) scale(${Math.min(1.8, Math.max(0.7, 1 / tf.zoom))})`,
-              transformOrigin: "top left",
-            }}
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M1 1 L13 6 L7 8 L5 14 Z" fill={peer.color} stroke="#090b12" strokeWidth="1" />
-            </svg>
-            <span
-              className="ml-3 inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold text-slate-950 shadow"
-              style={{ background: peer.color }}
+          {/* Live teammate cursors */}
+          {peers.filter((p) => p.cursor).map((peer) => (
+            <div
+              key={peer.username}
+              className="pointer-events-none absolute z-40"
+              style={
+                supportsCssZoom
+                  ? { left: `${peer.cursor!.x}px`, top: `${peer.cursor!.y}px`, zoom: inversePeerScale }
+                  : {
+                      left: 0,
+                      top: 0,
+                      transform: `translate3d(${peer.cursor!.x}px, ${peer.cursor!.y}px, 0) scale(${inversePeerScale})`,
+                      transformOrigin: "top left",
+                    }
+              }
             >
-              {peer.username}
-            </span>
-          </div>
-        ))}
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M1 1 L13 6 L7 8 L5 14 Z" fill={peer.color} stroke="#090b12" strokeWidth="1" />
+              </svg>
+              <span
+                className="ml-3 inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold text-slate-950 shadow"
+                style={{ background: peer.color }}
+              >
+                {peer.username}
+              </span>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Optional top overlay toolbar */}
