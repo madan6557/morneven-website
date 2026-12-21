@@ -1,5 +1,5 @@
 import { apiRequest } from "@/services/restClient";
-import type { Catalog, Comment, ContentKind, Data, HistoryEntry, Kind, Layout, LayoutDraft, Members, Publication, Report, WorkspaceResponse } from "./types";
+import type { Catalog, Comment, ContentKind, Data, HistoryEntry, Kind, Layout, LayoutDraft, Members, ProjectDriveFolder, Publication, Report, WorkspaceResponse } from "./types";
 
 const projectPath = (id: string) => `/workspaces/projects/${encodeURIComponent(id)}`;
 const layoutPath = (kind: ContentKind, id: string) => `/workspaces/layouts/${kind}/${encodeURIComponent(id)}`;
@@ -25,3 +25,5 @@ export const readComments = (id: string) => apiRequest<Comment[]>(projectPath(id
 export const addComment = (id: string, body: string) => apiRequest<Comment>(projectPath(id) + "/comments", { method: "POST", body: { body } });
 export const previewPublication = (id: string, kind: Kind, sourceId: string) =>
   apiRequest<Publication>(projectPath(id) + "/preview/" + kind + "/" + sourceId);
+export const provisionProjectDriveFolder = (id: string) =>
+  apiRequest<{ driveFolder: ProjectDriveFolder; created: boolean }>(projectPath(id) + "/drive-folder", { method: "POST" });

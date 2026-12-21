@@ -6,8 +6,10 @@ import {
   BarChart3,
   CheckSquare,
   Database as DatabaseIcon,
+  ExternalLink as ExternalLinkIcon,
   FilePlus,
   FileText,
+  FolderOpen,
   Globe,
   History,
   LayoutGrid,
@@ -28,7 +30,7 @@ import MentionInput from "@/components/MentionInput";
 import { renderWithMentions } from "@/lib/mentions";
 import { useAuth } from "@/contexts/AuthContext";
 import {
-  activateWorkspace, addComment, createReport, readCatalog, readComments, readHistory,
+  activateWorkspace, addComment, createReport, provisionProjectDriveFolder, readCatalog, readComments, readHistory,
   readRevision, readWorkspace, saveWorkspace, writeMembers, writePublication, previewPublication,
 } from "@/features/workspace/api";
 import { toast } from "@/components/ui/sonner";
@@ -83,6 +85,8 @@ function WorkspacePage({ id, userId }: { id: string; userId: string }) {
   const queryKey = workspaceQueryKey(userId, "workspace", id);
   const query = useQuery({ queryKey, queryFn: () => readWorkspace(id), retry: false });
   const workspace = query.isError ? null : query.data?.workspace;
+  const driveFolder = query.isError ? null : query.data?.driveFolder ?? null;
+  const driveAutoProvisionAvailable = !query.isError && Boolean(query.data?.driveAutoProvisionAvailable);
   const writable = Boolean(workspace && workspace.role !== "viewer");
   const owner = workspace?.role === "owner";
 
@@ -389,8 +393,36 @@ function WorkspacePage({ id, userId }: { id: string; userId: string }) {
           </button>
         </div>
 
-        {/* Right: Collaborator Presence + Save + Publish */}
+        {/* Right: Drive Folder + Collaborator Presence + Save + Publish */}
         <div className="flex shrink-0 items-center gap-2">
+          {driveFolder?.url ? (
+            <a
+              href={driveFolder.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={`Open ${driveFolder.folderName} in Google Drive`}
+              className="hidden h-8 items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 text-xs font-medium text-emerald-300 transition hover:border-emerald-400/60 hover:bg-emerald-500/15 sm:inline-flex"
+            >
+              <FolderOpen className="size-3.5" />
+              <span className="hidden md:inline">Drive</span>
+              <ExternalLinkIcon className="size-3 opacity-80" />
+            </a>
+          ) : driveAutoProvisionAvailable && (writable || owner) ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void run(async () => {
+                const res = await provisionProjectDriveFolder(id);
+                cache.setQueryData<WorkspaceResponse>(queryKey, (latest) =>
+                  latest ? { ...latest, driveFolder: res.driveFolder } : latest);
+              }, "Google Drive folder linked")}
+              title="Create or link Google Drive folder for this project"
+              className="hidden h-8 items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900 px-2.5 text-xs font-medium text-slate-200 transition hover:border-emerald-500/50 hover:text-emerald-200 disabled:opacity-50 sm:inline-flex"
+            >
+              <FolderOpen className="size-3.5" />
+              <span className="hidden md:inline">Link Drive</span>
+            </button>
+          ) : null}
           {peers.length > 0 && (
             <div className="hidden items-center -space-x-1.5 sm:flex" title={`Active: ${peers.map((p) => p.username).join(", ")}`}>
               {peers.slice(0, 4).map((peer) => (

@@ -178,7 +178,20 @@ export type Workspace = Members & {
   role: "owner" | MembershipRole; revision: number; data: Data;
   published: Array<{ id: string; kind: Kind; title: string; publishedAt: string }>;
 };
-export type WorkspaceResponse = { title: string; canActivate: boolean; workspace: Workspace | null };
+export type ProjectDriveFolder = {
+  folderId: string;
+  folderName: string;
+  url: string;
+  provider?: "google-drive";
+  linkedAt?: string;
+};
+export type WorkspaceResponse = {
+  title: string;
+  canActivate: boolean;
+  driveFolder?: ProjectDriveFolder | null;
+  driveAutoProvisionAvailable?: boolean;
+  workspace: Workspace | null;
+};
 export type HistoryEntry = { revision: number; actor: string; action: string; createdAt: string };
 export type Comment = { id: string; author: string; body: string; createdAt: string };
 
