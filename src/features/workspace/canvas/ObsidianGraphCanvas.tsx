@@ -421,11 +421,18 @@ export function ObsidianGraphCanvas({
                       strokeDasharray={edge.style === "dashed" ? "5 5" : undefined}
                       className={edge.style === "animated" ? "ws-edge-animated" : undefined}
                     />
-                    {edge.label && (active && neighbors) && (
-                      <text x={mx} y={my - 5} textAnchor="middle" fill="#cbd5e1" fontSize="10" className="font-medium">
-                        {edge.label}
-                      </text>
-                    )}
+                    {edge.label && (active && neighbors) && (() => {
+                      const clipped = edge.label.slice(0, 28);
+                      const w = clipped.length * 6.4 + 12;
+                      return (
+                        <g transform={`translate(${mx}, ${my})`}>
+                          <rect x={-w / 2} y={-8.5} width={w} height={17} rx={6} fill="#090b12" stroke="#334155" strokeWidth="1" />
+                          <text textAnchor="middle" y={0} dominantBaseline="central" fill="#cbd5e1" fontSize="10" className="font-medium">
+                            {clipped}
+                          </text>
+                        </g>
+                      );
+                    })()}
                   </g>
                 );
               })}
@@ -499,10 +506,12 @@ export function ObsidianGraphCanvas({
                 style={{
                   left: p.x,
                   top: p.y,
+                  width: radius * 2,
+                  height: radius * 2,
                   transform: "translate(-50%, -50%)",
                   opacity: isDimmed ? 0.16 : 1,
                 }}
-                className="group absolute flex cursor-pointer flex-col items-center gap-1 transition-opacity duration-200 focus:outline-none"
+                className="group absolute cursor-pointer transition-opacity duration-200 focus:outline-none"
               >
                 <div
                   style={{
@@ -520,7 +529,7 @@ export function ObsidianGraphCanvas({
                     </span>
                   )}
                 </div>
-                <span className={`max-w-[140px] truncate rounded-md px-1.5 py-0.5 text-[11px] font-medium transition ${isSelected ? "bg-slate-900 text-white ring-1 ring-slate-600" : "bg-slate-950/75 text-slate-300 group-hover:text-white"}`}>
+                <span className={`pointer-events-none absolute left-1/2 top-full mt-1.5 max-w-[140px] -translate-x-1/2 truncate whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium transition ${isSelected ? "bg-slate-900 text-white ring-1 ring-slate-600" : "bg-slate-950/75 text-slate-300 group-hover:text-white"}`}>
                   {node.label}
                 </span>
               </div>

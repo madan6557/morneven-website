@@ -244,7 +244,7 @@ export function SpatialBoardCanvas({
           ) : null
         }
         svgLayer={
-          <svg className="pointer-events-none absolute left-0 top-0 z-10 overflow-visible" width="1" height="1" aria-hidden="true">
+          <svg className="pointer-events-none absolute left-0 top-0 z-[1] overflow-visible" width="1" height="1" aria-hidden="true">
             <defs>
               <marker id={`board-arrow-${diagram.id}`} markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
                 <path d="M0 0 L8 4 L0 8 Z" fill="#94a3b8" />
@@ -284,12 +284,16 @@ export function SpatialBoardCanvas({
                     className="pointer-events-auto cursor-pointer"
                     onClick={(e) => { e.stopPropagation(); onSelectEdge(edge); }}
                   />
-                  {edge.label && (
-                    <g transform={`translate(${mx}, ${my + 6})`}>
-                      <rect x={-edge.label.length * 3.4 - 6} y={-9} width={edge.label.length * 6.8 + 12} height={17} rx={6} fill="#090b12" stroke="#334155" strokeWidth="1" />
-                      <text textAnchor="middle" y={3} fill="#cbd5e1" fontSize="10">{edge.label.slice(0, 28)}</text>
-                    </g>
-                  )}
+                  {edge.label && (() => {
+                    const clipped = edge.label.slice(0, 28);
+                    const lw = clipped.length * 6.8 + 12;
+                    return (
+                      <g transform={`translate(${mx}, ${(y1 + y2) / 2 - 11})`}>
+                        <rect x={-lw / 2} y={-8.5} width={lw} height={17} rx={6} fill="#090b12" stroke="#334155" strokeWidth="1" />
+                        <text textAnchor="middle" y={0} dominantBaseline="central" fill="#cbd5e1" fontSize="10">{clipped}</text>
+                      </g>
+                    );
+                  })()}
                 </g>
               );
             })}
@@ -317,7 +321,7 @@ export function SpatialBoardCanvas({
                 background: `${color}12`,
               }}
               onClick={(e) => { e.stopPropagation(); onSelectFrame(frame); }}
-              className="absolute rounded-2xl border-2 border-dashed"
+              className="absolute z-0 rounded-2xl border-2 border-dashed"
             >
               <div
                 onPointerDown={(e) => {
@@ -350,7 +354,7 @@ export function SpatialBoardCanvas({
           const item = node.resource ? catalogMap.get(resourceKey(node.resource)) : undefined;
           const preview = catalogPreviewProps(item);
           return (
-            <div key={node.id} className="absolute" style={{ left: node.x, top: node.y, width: node.width, height: node.height }}>
+            <div key={node.id} className="absolute z-10" style={{ left: node.x, top: node.y, width: node.width, height: node.height }}>
               <EntityCard
                 title={node.title}
                 summary={node.body || preview.summary}

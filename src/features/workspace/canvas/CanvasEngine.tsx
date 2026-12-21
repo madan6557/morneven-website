@@ -270,7 +270,7 @@ export const CanvasEngine = forwardRef<CanvasEngineHandle, {
               className="pointer-events-none absolute z-40"
               style={
                 supportsCssZoom
-                  ? { left: `${peer.cursor!.x}px`, top: `${peer.cursor!.y}px`, zoom: inversePeerScale }
+                  ? { left: `${peer.cursor!.x}px`, top: `${peer.cursor!.y}px` }
                   : {
                       left: 0,
                       top: 0,
@@ -279,15 +279,17 @@ export const CanvasEngine = forwardRef<CanvasEngineHandle, {
                     }
               }
             >
-              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M1 1 L13 6 L7 8 L5 14 Z" fill={peer.color} stroke="#090b12" strokeWidth="1" />
-              </svg>
-              <span
-                className="ml-3 inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold text-slate-950 shadow"
-                style={{ background: peer.color }}
-              >
-                {peer.username}
-              </span>
+              <div style={supportsCssZoom ? { zoom: inversePeerScale } : undefined}>
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M1 1 L13 6 L7 8 L5 14 Z" fill={peer.color} stroke="#090b12" strokeWidth="1" />
+                </svg>
+                <span
+                  className="ml-3 inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold text-slate-950 shadow"
+                  style={{ background: peer.color }}
+                >
+                  {peer.username}
+                </span>
+              </div>
             </div>
           ))}
         </div>
@@ -302,7 +304,7 @@ export const CanvasEngine = forwardRef<CanvasEngineHandle, {
 
       {/* Optional bottom-center footer (Quick Jump / Creation dock) */}
       {footer && (
-        <div className="pointer-events-none absolute inset-x-3 bottom-14 z-20 flex justify-center sm:bottom-3">
+        <div className="pointer-events-none absolute inset-x-3 bottom-14 z-20 flex justify-center sm:bottom-3 sm:pr-[240px]">
           <div className="pointer-events-auto max-w-full">{footer}</div>
         </div>
       )}
@@ -359,7 +361,7 @@ export const CanvasEngine = forwardRef<CanvasEngineHandle, {
           type="button"
           title="Reset zoom to 100%"
           onClick={() => zoomAt(1)}
-          className="min-w-[44px] rounded-lg px-1 py-0.5 text-center text-[11px] font-medium tabular-nums text-slate-300 transition hover:bg-slate-800"
+          className="inline-flex h-7 min-w-[44px] items-center justify-center rounded-lg px-1 text-center text-[11px] font-medium leading-none tabular-nums text-slate-300 transition hover:bg-slate-800"
         >
           {Math.round(tf.zoom * 100)}%
         </button>

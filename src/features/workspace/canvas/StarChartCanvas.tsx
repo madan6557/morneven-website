@@ -270,7 +270,7 @@ export function StarChartCanvas({
           <button
             type="button"
             onClick={addStage}
-            className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-dashed border-slate-700 px-3 py-2 text-xs font-medium text-slate-400 transition hover:border-cyan-500/60 hover:text-cyan-300"
+            className="inline-flex h-[42px] shrink-0 items-center gap-1 self-center rounded-xl border border-dashed border-slate-700 px-3 text-xs font-medium text-slate-400 transition hover:border-cyan-500/60 hover:text-cyan-300"
           >
             <Plus className="size-3.5" /> Stage
           </button>
@@ -293,7 +293,7 @@ export function StarChartCanvas({
           <button
             type="button"
             onClick={() => setStatusFilter("")}
-            className={`h-7 rounded-full border px-2.5 text-[11px] font-medium transition ${!statusFilter ? "border-slate-500 bg-slate-800 text-slate-100" : "border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200"}`}
+            className={`inline-flex h-7 items-center justify-center rounded-full border px-2.5 text-[11px] font-medium leading-none transition ${!statusFilter ? "border-slate-500 bg-slate-800 text-slate-100" : "border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200"}`}
           >
             All
           </button>
@@ -306,9 +306,9 @@ export function StarChartCanvas({
                 type="button"
                 onClick={() => setStatusFilter(active ? "" : st)}
                 style={active ? { background: meta.bg, borderColor: meta.border, color: meta.color } : undefined}
-                className={`h-7 rounded-full border px-2.5 text-[11px] font-medium transition ${active ? "" : "border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200"}`}
+                className={`inline-flex h-7 items-center justify-center gap-1 rounded-full border px-2.5 text-[11px] font-medium leading-none transition ${active ? "" : "border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200"}`}
               >
-                <span className="mr-1">{meta.glyph}</span>
+                <span className="leading-none">{meta.glyph}</span>
                 {meta.label}
               </button>
             );
@@ -328,18 +328,18 @@ export function StarChartCanvas({
               {allExpanded ? "Collapse" : "Expand all"}
             </button>
           )}
-          <div className="inline-flex shrink-0 rounded-lg border border-slate-800 bg-slate-950/80 p-0.5">
+          <div className="inline-flex h-7 shrink-0 items-center rounded-lg border border-slate-800 bg-slate-950/80 p-0.5">
             <button
               type="button"
               onClick={() => setMode("map")}
-              className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-medium transition ${mode === "map" ? "bg-slate-800 text-cyan-300" : "text-slate-400 hover:text-slate-200"}`}
+              className={`inline-flex h-full items-center whitespace-nowrap rounded-md px-2 text-[11px] font-medium leading-none transition ${mode === "map" ? "bg-slate-800 text-cyan-300" : "text-slate-400 hover:text-slate-200"}`}
             >
               Star Map
             </button>
             <button
               type="button"
               onClick={() => setMode("tree")}
-              className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-medium transition ${mode === "tree" ? "bg-slate-800 text-cyan-300" : "text-slate-400 hover:text-slate-200"}`}
+              className={`inline-flex h-full items-center whitespace-nowrap rounded-md px-2 text-[11px] font-medium leading-none transition ${mode === "tree" ? "bg-slate-800 text-cyan-300" : "text-slate-400 hover:text-slate-200"}`}
             >
               Scene Tree
             </button>
@@ -386,7 +386,7 @@ export function StarChartCanvas({
                         <p className="truncate text-sm font-semibold text-slate-100">{seq.name}</p>
                         {seq.summary && <p className="truncate text-xs text-slate-400">{seq.summary}</p>}
                       </div>
-                      <span className="rounded-full border px-2 py-0.5 text-[11px] font-medium" style={{ background: meta.bg, borderColor: meta.border, color: meta.color }}>
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium leading-none" style={{ background: meta.bg, borderColor: meta.border, color: meta.color }}>
                         {meta.glyph} {percent}%
                       </span>
                     </button>
@@ -413,7 +413,7 @@ export function StarChartCanvas({
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="truncate text-xs font-semibold text-slate-100">{shot.name}</span>
-                              <span className="text-[10px] font-medium" style={{ color: sm.color }}>{sm.glyph} {sm.label}</span>
+                              <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-medium leading-none" style={{ color: sm.color }}>{sm.glyph} {sm.label}</span>
                             </div>
                             <p className="line-clamp-1 text-[11px] text-slate-400">{shot.notes || "No notes"}</p>
                             {(shot.frames || shot.duration || shot.links?.length) && (
@@ -456,7 +456,10 @@ export function StarChartCanvas({
                   <line
                     x1={layout.rootPos.x + layout.rootPos.w}
                     y1={layout.spineY}
-                    x2={layout.seqPositions[layout.seqPositions.length - 1].x + 114}
+                    x2={Math.max(
+                      layout.rootPos.x + layout.rootPos.w,
+                      layout.seqPositions[layout.seqPositions.length - 1].x + layout.seqPositions[layout.seqPositions.length - 1].w / 2 - 90,
+                    )}
                     y2={layout.spineY}
                     stroke="rgba(148,163,184,0.22)"
                     strokeWidth="2"
@@ -473,7 +476,7 @@ export function StarChartCanvas({
                   return (
                     <g key={sp.seq.id}>
                       <path
-                        d={`M ${anchorX} ${layout.spineY} C ${anchorX + 35} ${layout.spineY}, ${sx - 10} ${midY}, ${sx} ${endY}`}
+                        d={`M ${anchorX} ${layout.spineY} C ${anchorX + 35} ${layout.spineY}, ${sx} ${midY}, ${sx} ${endY}`}
                         fill="none"
                         stroke={meta.color}
                         strokeWidth={2}
@@ -508,7 +511,7 @@ export function StarChartCanvas({
             }
             footer={
               diagram.sequences.length > 0 ? (
-                <div className="flex max-w-[calc(100vw-8rem)] items-center gap-1 overflow-x-auto rounded-full border border-slate-700/70 bg-slate-950/88 px-2 py-1 shadow-2xl backdrop-blur-md">
+                <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-slate-700/70 bg-slate-950/88 px-2 py-1 shadow-2xl backdrop-blur-md">
                   <span className="shrink-0 px-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Jump</span>
                   {layout.seqPositions.map((sp) => {
                     const meta = STAR_STATUS_META[sp.status];
@@ -551,7 +554,7 @@ export function StarChartCanvas({
               >
                 <RadialRing percent={activeStageStats?.percent ?? 0} color={activeStageColor} size={46} stroke={4} />
                 <div className="min-w-0 flex-1">
-                  <p className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-widest text-slate-400">
+                  <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-widest text-slate-400">
                     <Sparkles className="size-3" style={{ color: activeStageColor }} /> Active Stage
                   </p>
                   <p className="truncate text-sm font-bold text-slate-100">{stage.name}</p>
@@ -585,7 +588,7 @@ export function StarChartCanvas({
                     }}
                     className="absolute flex cursor-pointer flex-col justify-between rounded-2xl border bg-[#0f1422]/95 p-3 text-left backdrop-blur-md transition hover:brightness-110"
                   >
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-xs font-bold text-slate-100">{sp.seq.name}</p>
                         <p className="truncate text-[10px] text-slate-400">
@@ -642,7 +645,7 @@ export function StarChartCanvas({
                       >
                         <div className="flex items-center justify-between gap-1.5">
                           <span className="truncate text-[11px] font-semibold text-slate-100">{sh.shot.name}</span>
-                          <span className="text-[11px]" style={{ color: sm.color }} title={sm.label}>{sm.glyph}</span>
+                          <span className="shrink-0 text-[11px] leading-none" style={{ color: sm.color }} title={sm.label}>{sm.glyph}</span>
                         </div>
                         <div className="flex items-center justify-between gap-1 text-[10px] text-slate-400">
                           <span className="truncate">{sh.shot.notes || sm.label}</span>

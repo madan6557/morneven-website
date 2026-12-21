@@ -76,7 +76,38 @@ export function FlowchartCanvas({
   const [connectingFrom, setConnectingFrom] = useState<string | null>(null);
   const [wireTo, setWireTo] = useState<{ x: number; y: number } | null>(null);
   const [dragPos, setDragPos] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [measuredSizes, setMeasuredSizes] = useState<Record<string, { w: number; h: number }>>({});
+  const nodeElsRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const dragRef = useRef<{ id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean } | null>(null);
+
+  useEffect(() => {
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver((entries) => {
+      setMeasuredSizes((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        for (const entry of entries) {
+          const el = entry.target as HTMLElement;
+          const id = el.dataset.flowNodeId;
+          if (!id) continue;
+          const w = Math.round(el.offsetWidth);
+          const h = Math.round(el.offsetHeight);
+          if (!prev[id] || prev[id].w !== w || prev[id].h !== h) {
+            next[id] = { w, h };
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    });
+    for (const el of nodeElsRef.current.values()) ro.observe(el);
+    return () => ro.disconnect();
+  }, [diagram.nodes]);
+
+  const nodeSize = (n: FlowNode) => ({
+    w: measuredSizes[n.id]?.w || n.width || DEFAULT_W,
+    h: measuredSizes[n.id]?.h || n.height || DEFAULT_H,
+  });
 
   const catalogMap = useMemo(() => new Map(catalog.map((c) => [resourceKey(c.reference), c])), [catalog]);
 
@@ -91,10 +122,10 @@ export function FlowchartCanvas({
     return {
       minX: Math.min(...nodesWithDrag.map((n) => n.x)) - 60,
       minY: Math.min(...nodesWithDrag.map((n) => n.y)) - 60,
-      maxX: Math.max(...nodesWithDrag.map((n) => n.x + (n.width ?? DEFAULT_W))) + 60,
-      maxY: Math.max(...nodesWithDrag.map((n) => n.y + (n.height ?? DEFAULT_H))) + 60,
+      maxX: Math.max(...nodesWithDrag.map((n) => n.x + (measuredSizes[n.id]?.w || n.width || DEFAULT_W))) + 60,
+      maxY: Math.max(...nodesWithDrag.map((n) => n.y + (measuredSizes[n.id]?.h || n.height || DEFAULT_H))) + 60,
     };
-  }, [nodesWithDrag]);
+  }, [nodesWithDrag, measuredSizes]);
 
   const peerByNode = useMemo(() => {
     const map = new Map<string, { username: string; color: string }>();
@@ -146,7 +177,10 @@ export function FlowchartCanvas({
         onToggleMotion={onToggleMotion}
         onCursorMove={onCursorMove}
         autoFitKey={`flow:${diagram.id}:${diagram.nodes.length > 0 ? "r" : "e"}`}
-        minimapItems={nodesWithDrag.map((n) => ({ x: n.x, y: n.y, w: n.width ?? DEFAULT_W, h: n.height ?? DEFAULT_H, color: n.color ?? "#22d3ee" }))}
+        minimapItems={nodesWithDrag.map((n) => {
+          const sz = nodeSize(n);
+          return { x: n.x, y: n.y, w: sz.w, h: sz.h, color: n.color ?? "#22d3ee" };
+        })}
         onBackgroundClick={() => { onSelectNode(null); onSelectEdge(null); }}
         ariaLabel={`${diagram.title} flowchart canvas`}
         toolbar={
@@ -167,7 +201,7 @@ export function FlowchartCanvas({
           ) : null
         }
         svgLayer={
-          <svg className="pointer-events-none absolute left-0 top-0 z-10 overflow-visible" width="1" height="1" aria-hidden="true">
+          <svg className="pointer-events-none absolute left-0 top-0 z-0 overflow-visible" width="1" height="1" aria-hidden="true">
             <defs>
               <marker id={`flow-arrow-${diagram.id}`} markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
                 <path d="M0 0 L8 4 L0 8 Z" fill="#64748b" />
@@ -177,16 +211,17 @@ export function FlowchartCanvas({
               const a = nodeMap.get(edge.from);
               const b = nodeMap.get(edge.to);
               if (!a || !b) return null;
-              const aw = a.width ?? DEFAULT_W;
-              const ah = a.height ?? DEFAULT_H;
-              const bh = b.height ?? DEFAULT_H;
-              const x1 = a.x + aw;
-              const y1 = a.y + ah / 2;
+              const asz = nodeSize(a);
+              const bsz = nodeSize(b);
+              const x1 = a.x + asz.w;
+              const y1 = a.y + asz.h / 2;
               const x2 = b.x;
-              const y2 = b.y + bh / 2;
+              const y2 = b.y + bsz.h / 2;
               const dx = Math.max(60, Math.abs(x2 - x1) * 0.5);
               const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
               const color = edge.color || (selectedEdgeId === edge.id ? "#22d3ee" : "#64748b");
+              const clipped = edge.label ? edge.label.slice(0, 28) : "";
+              const lw = clipped.length * 6.8 + 12;
               return (
                 <g key={edge.id}>
                   <path
@@ -206,10 +241,10 @@ export function FlowchartCanvas({
                     className="pointer-events-auto cursor-pointer"
                     onClick={(e) => { e.stopPropagation(); onSelectEdge(edge); }}
                   />
-                  {edge.label && (
+                  {clipped && (
                     <g transform={`translate(${(x1 + x2) / 2}, ${(y1 + y2) / 2 - 8})`}>
-                      <rect x={-edge.label.length * 3.4 - 6} y={-9} width={edge.label.length * 6.8 + 12} height={17} rx={6} fill="#090b12" stroke="#334155" strokeWidth="1" />
-                      <text textAnchor="middle" y={3} fill="#cbd5e1" fontSize="10">{edge.label.slice(0, 28)}</text>
+                      <rect x={-lw / 2} y={-8.5} width={lw} height={17} rx={6} fill="#090b12" stroke="#334155" strokeWidth="1" />
+                      <text textAnchor="middle" y={0} dominantBaseline="central" fill="#cbd5e1" fontSize="10">{clipped}</text>
                     </g>
                   )}
                 </g>
@@ -217,8 +252,9 @@ export function FlowchartCanvas({
             })}
             {connectingFrom && wireTo && nodeMap.get(connectingFrom) && (() => {
               const a = nodeMap.get(connectingFrom)!;
-              const x1 = a.x + (a.width ?? DEFAULT_W);
-              const y1 = a.y + (a.height ?? DEFAULT_H) / 2;
+              const asz = nodeSize(a);
+              const x1 = a.x + asz.w;
+              const y1 = a.y + asz.h / 2;
               return <path d={`M ${x1} ${y1} C ${x1 + 60} ${y1}, ${wireTo.x - 60} ${wireTo.y}, ${wireTo.x} ${wireTo.y}`} fill="none" stroke="#22d3ee" strokeWidth="2" strokeDasharray="5 5" />;
             })()}
           </svg>
@@ -245,39 +281,48 @@ export function FlowchartCanvas({
           const item = node.resource ? catalogMap.get(resourceKey(node.resource)) : undefined;
           const preview = catalogPreviewProps(item);
           return (
-            <EntityCard
+            <div
               key={node.id}
-              title={node.label}
-              summary={node.notes || preview.summary}
-              category={preview.category ?? (node.shape === "start" ? "project" : node.shape === "decision" ? "events" : "note")}
-              thumbnail={preview.thumbnail}
-              status={node.status || preview.status}
-              progress={preview.progress}
-              accentColor={node.color}
-              links={node.links}
-              shape={node.shape}
-              selected={selectedId === node.id}
-              peerBadge={peerByNode.get(node.id)}
-              showPorts={Boolean(onChange)}
-              style={{ position: "absolute", left: node.x, top: node.y, width: node.width ?? DEFAULT_W, minHeight: node.height ?? DEFAULT_H }}
-              onSelect={() => onSelectNode(node)}
-              onDoubleClick={() => onOpenModal(node)}
-              onDragStart={(e) => {
-                if (!onChange || e.button !== 0) return;
-                e.stopPropagation();
-                e.currentTarget.setPointerCapture(e.pointerId);
-                dragRef.current = { id: node.id, sx: e.clientX, sy: e.clientY, ox: node.x, oy: node.y, moved: false };
+              data-flow-node-id={node.id}
+              ref={(el) => {
+                if (el) nodeElsRef.current.set(node.id, el);
+                else nodeElsRef.current.delete(node.id);
               }}
-              onPortStart={() => { if (onChange) setConnectingFrom(node.id); }}
-              onPortDrop={() => {
-                if (connectingFrom && connectingFrom !== node.id && onChange) {
-                  onChange({ ...diagram, edges: [...diagram.edges, { id: uid(), from: connectingFrom, to: node.id, label: "", style: "solid" }] });
-                  setConnectingFrom(null);
-                  setWireTo(null);
-                }
-              }}
-              className="pointer-events-auto"
-            />
+              className="pointer-events-auto absolute z-10"
+              style={{ left: node.x, top: node.y, width: node.width ?? DEFAULT_W }}
+            >
+              <EntityCard
+                title={node.label}
+                summary={node.notes || preview.summary}
+                category={preview.category ?? (node.shape === "start" ? "project" : node.shape === "decision" ? "events" : "note")}
+                thumbnail={preview.thumbnail}
+                status={node.status || preview.status}
+                progress={preview.progress}
+                accentColor={node.color}
+                links={node.links}
+                shape={node.shape}
+                selected={selectedId === node.id}
+                peerBadge={peerByNode.get(node.id)}
+                showPorts={Boolean(onChange)}
+                style={{ width: "100%", minHeight: node.height ?? DEFAULT_H }}
+                onSelect={() => onSelectNode(node)}
+                onDoubleClick={() => onOpenModal(node)}
+                onDragStart={(e) => {
+                  if (!onChange || e.button !== 0) return;
+                  e.stopPropagation();
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  dragRef.current = { id: node.id, sx: e.clientX, sy: e.clientY, ox: node.x, oy: node.y, moved: false };
+                }}
+                onPortStart={() => { if (onChange) setConnectingFrom(node.id); }}
+                onPortDrop={() => {
+                  if (connectingFrom && connectingFrom !== node.id && onChange) {
+                    onChange({ ...diagram, edges: [...diagram.edges, { id: uid(), from: connectingFrom, to: node.id, label: "", style: "solid" }] });
+                    setConnectingFrom(null);
+                    setWireTo(null);
+                  }
+                }}
+              />
+            </div>
           );
         })}
       </CanvasEngine>
