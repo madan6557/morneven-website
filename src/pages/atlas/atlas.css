@@ -1,0 +1,614 @@
+.gem {
+  --line: #304055;
+  --ink: #edf3fd;
+  --muted: #a7bad1;
+  --foam: #88e0d0;
+  --gold: #f4ce93;
+  color: var(--ink);
+  background: #0f1828;
+  isolation: isolate;
+  min-height: calc(100dvh - 48px);
+  font:
+    14px/1.55 Inter,
+    sans-serif;
+  color-scheme: dark;
+}
+.gem svg:not(.gem-chart) {
+  flex: none;
+}
+.gem button,
+.gem select,
+.gem input {
+  font: inherit;
+  color: inherit;
+}
+.gem button,
+.gem nav,
+.gem-jump,
+.gem-mark,
+.gem-tools,
+.gem-mast,
+.gem-title,
+.gem-time,
+.gem-status,
+.gem-zoom,
+.gem-institute,
+.gem-kicker,
+.gem-panel summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.gem button {
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.gem button:not(:disabled):hover,
+.gem details summary:hover {
+  color: #fff;
+  background: #ffffff10;
+}
+.gem button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.gem button:focus-visible,
+.gem select:focus-visible,
+.gem details summary:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+.gem button svg,
+.gem-jump svg,
+.gem-search svg,
+.gem summary svg,
+.gem-institute svg {
+  width: 16px;
+  height: 16px;
+}
+.gem small,
+.gem-coords,
+.gem-mapkey,
+.gem-date,
+.gem-kicker span,
+.gem-caption,
+.gem-compass {
+  font:
+    500 10px/1.5 ui-monospace,
+    Consolas,
+    monospace;
+  color: var(--muted);
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+.gem-mast {
+  min-height: 82px;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 0 clamp(14px, 2.2vw, 36px);
+  background: linear-gradient(112deg, #17213a, #101928);
+  border-bottom: 1px solid var(--line);
+}
+.gem-mark {
+  color: var(--gold);
+  gap: 14px;
+}
+.gem-mark h1 {
+  font:
+    500 29px/1 Georgia,
+    serif;
+  letter-spacing: 0.04em;
+  color: #fff;
+}
+.gem-mark small {
+  display: block;
+  letter-spacing: 0.24em;
+  margin-top: 5px;
+}
+.gem nav {
+  align-self: stretch;
+  gap: 12px;
+}
+.gem nav button {
+  font-size: 13px;
+  color: var(--muted);
+  height: 100%;
+  padding: 0 9px;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+.gem nav button[aria-pressed="true"] {
+  color: var(--foam);
+  border-color: var(--foam);
+}
+.gem-date {
+  text-align: right;
+}
+.gem-date b {
+  font:
+    500 20px/1.5 Georgia,
+    serif;
+  letter-spacing: 0.03em;
+  text-transform: none;
+  color: var(--ink);
+}
+.gem-date small {
+  display: block;
+}
+.gem-tools {
+  position: relative;
+  z-index: 4;
+  min-height: 65px;
+  padding: 12px clamp(14px, 2.2vw, 36px);
+  border-bottom: 1px solid var(--line);
+  background: #101929;
+}
+.gem-tools select,
+.gem-branch,
+.gem-search {
+  height: 37px;
+  border-radius: 6px;
+  border: 1px solid #35445a;
+  background: #172437;
+  font-size: 12px !important;
+  padding: 0 13px;
+}
+.gem-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+  width: clamp(180px, 27%, 350px);
+  color: var(--muted);
+}
+.gem-search:focus-within {
+  border-color: var(--foam);
+}
+.gem-search input {
+  min-width: 0;
+  width: 100%;
+  background: none;
+  outline: none;
+  color: #fff;
+}
+.gem-search input::placeholder {
+  color: var(--muted);
+}
+.gem-results {
+  position: absolute;
+  top: 41px;
+  left: 0;
+  width: max(100%, 250px);
+  max-height: 310px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  background: #132037;
+  box-shadow: 0 15px 36px #0007;
+  padding: 6px;
+  border-radius: 6px;
+}
+.gem-results button,
+.gem details button {
+  width: 100%;
+  justify-content: space-between;
+  padding: 9px 8px;
+  font-size: 13px;
+  color: var(--ink);
+}
+.gem-status {
+  font: 500 11px monospace !important;
+  color: var(--gold) !important;
+  margin-left: auto;
+  padding: 7px 0;
+}
+.gem-status.online,
+.gem-branch svg {
+  color: var(--foam) !important;
+}
+.gem-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 24vw, 360px);
+  height: max(570px, calc(100dvh - 195px));
+}
+.gem-main {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 82px;
+  min-width: 0;
+}
+.gem-scene {
+  background:
+    radial-gradient(ellipse at 66% 2%, #4537624a, transparent 61%),
+    radial-gradient(ellipse at 20% 80%, #1a586337, transparent 60%), #091726;
+  position: relative;
+  overflow: hidden;
+}
+.gem-chart {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.gem-chart:active {
+  cursor: grabbing;
+}
+.gem-pin {
+  cursor: pointer;
+}
+.gem-pin:focus-visible {
+  outline: 2px solid var(--gold);
+}
+.gem-compass,
+.gem-mapkey,
+.gem-zoom {
+  position: absolute;
+}
+.gem-compass {
+  left: 18px;
+  top: 20px;
+  text-align: center;
+  color: #adbcd4;
+  pointer-events: none;
+}
+.gem-zoom {
+  right: 14px;
+  bottom: 45px;
+  flex-direction: column;
+  gap: 0;
+  background: #0d192aed;
+  border-radius: 7px;
+  border: 1px solid #405068;
+  overflow: hidden;
+}
+.gem-zoom button {
+  height: 37px;
+  width: 37px;
+}
+.gem-zoom button + button {
+  border-top: 1px solid var(--line);
+}
+.gem-mapkey {
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 15px;
+  color: #bcd0df;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  background: linear-gradient(0deg, #091726e6, transparent);
+}
+.gem-time {
+  background: #121f32;
+  padding: 0 19px;
+  border-top: 1px solid var(--line);
+  gap: 12px;
+}
+.gem-year {
+  min-width: 90px;
+}
+.gem-year b {
+  display: block;
+  color: var(--gold);
+  font:
+    21px Georgia,
+    serif;
+}
+.gem-scale {
+  flex: 1;
+  min-width: 0;
+}
+.gem-scale input {
+  width: 100%;
+  accent-color: var(--gold);
+  cursor: pointer;
+  display: block;
+  margin-top: 15px;
+}
+.gem-scale div {
+  display: flex;
+  justify-content: space-between;
+}
+.gem-scale button {
+  font: 11px monospace;
+  color: var(--muted);
+  padding: 5px 0;
+}
+.gem-time > button,
+.gem-title button {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+.gem-panel {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #354962 transparent;
+  padding: 23px 21px 40px;
+  background: linear-gradient(160deg, #19253b 0%, #101a2c 60%);
+  border-left: 1px solid var(--line);
+}
+.gem-kicker,
+.gem-title {
+  justify-content: space-between;
+}
+.gem-kicker span {
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid #b596615e;
+  color: var(--gold);
+}
+.gem-panel h2 {
+  font:
+    400 30px/1.2 Georgia,
+    serif;
+  letter-spacing: 0.005em;
+  margin: 9px 0;
+}
+.gem-panel h3 {
+  font-size: 14px;
+  color: var(--ink);
+  font-weight: 600;
+  margin: 5px 0;
+}
+.gem-panel p {
+  font:
+    13px/1.7 Inter,
+    sans-serif;
+  color: #c3d0e1;
+  margin: 9px 0;
+}
+.gem-panel .gem-institute {
+  margin-top: 17px;
+  color: var(--foam);
+  font-size: 12px;
+}
+.gem-panel article {
+  border-top: 1px solid var(--line);
+  margin: 17px 0;
+  padding-top: 15px;
+}
+.gem-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 13px 10px;
+}
+.gem-grid b {
+  font-size: 18px;
+  display: block;
+  font-weight: 500;
+}
+.gem-panel .gem-rite,
+.gem-jump {
+  width: 100%;
+  background: #f6ce8b0c;
+  color: var(--gold);
+  font-size: 12px;
+  text-align: left;
+  border: 1px solid #f6ce8b38;
+  border-radius: 5px;
+  padding: 10px;
+  margin: 14px 0;
+}
+.gem-rain {
+  height: 42px;
+  display: flex;
+  gap: 4px;
+  align-items: end;
+}
+.gem-rain span {
+  background: #537d89;
+  flex: 1;
+  border-top: 2px solid #74bdb7;
+}
+.gem-rain .current {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+.gem-caption {
+  margin-top: 6px;
+  font-size: 9px;
+}
+.gem-panel details {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+}
+.gem-panel summary {
+  cursor: pointer;
+  padding: 10px 0 3px;
+  color: var(--foam);
+  font-size: 13px;
+}
+.gem-panel summary:after {
+  content: "+";
+  margin-left: auto;
+}
+.gem-panel details[open] summary:after {
+  content: "−";
+}
+.gem-panel .gem-note {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 18px;
+}
+.gem-panel dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  font-size: 13px;
+  gap: 9px;
+  margin-top: 10px;
+}
+.gem-panel dt {
+  color: var(--muted);
+}
+.gem-panel dd {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.gem-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  font-size: 12px;
+  text-align: center;
+  margin-top: 14px;
+}
+.gem-days span {
+  padding: 6px 0;
+  background: #ffffff06;
+  border-radius: 4px;
+}
+.gem-days span:nth-child(-n + 7) {
+  color: var(--muted);
+  background: none;
+}
+.gem-days .observed {
+  background: #97eed229;
+  color: var(--foam);
+}
+.gem-days .today {
+  outline: 1px solid var(--gold);
+  color: var(--gold);
+}
+.gem-legacy {
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+@media (max-width: 1199px) {
+  .gem nav {
+    gap: 2px;
+  }
+  .gem nav button {
+    font-size: 12px;
+    padding: 0 7px;
+  }
+  .gem nav button svg {
+    display: none;
+  }
+  .gem-mast {
+    gap: 9px;
+  }
+  .gem-panel {
+    padding: 18px 16px;
+  }
+  .gem-year {
+    min-width: 76px;
+  }
+  .gem-time {
+    padding: 0 10px;
+    gap: 7px;
+  }
+}
+@media (max-width: 930px) {
+  .gem-body {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  .gem-main {
+    grid-template-rows: clamp(340px, 58vw, 515px) 73px;
+  }
+  .gem-panel {
+    overflow: visible;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  .gem-mast {
+    flex-wrap: wrap;
+    padding-top: 14px;
+  }
+  .gem nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    height: 42px;
+  }
+  .gem-panel article.gem-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .gem-mast nav button {
+    font-size: 13px;
+  }
+  .gem-tools {
+    flex-wrap: wrap;
+  }
+  .gem-mapkey {
+    font-size: 9px;
+  }
+}
+@media (max-width: 620px) {
+  .gem-mark {
+    gap: 7px;
+  }
+  .gem-mark h1 {
+    font-size: 24px;
+  }
+  .gem-date b {
+    font-size: 16px;
+  }
+  .gem-date small,
+  .gem-mark small {
+    font-size: 9px;
+  }
+  .gem-search {
+    flex: 1;
+    min-width: 140px;
+  }
+  .gem-tools select {
+    width: 137px;
+  }
+  .gem-branch {
+    height: 32px;
+    border: 0;
+    padding: 0;
+    background: transparent;
+  }
+  .gem-tools {
+    gap: 6px 8px;
+    padding: 9px 12px 6px;
+  }
+  .gem-main {
+    grid-template-rows: clamp(305px, 47dvh, 450px) 70px;
+  }
+  .gem-zoom {
+    bottom: 35px;
+    right: 8px;
+  }
+  .gem-zoom button {
+    height: 33px;
+    width: 33px;
+  }
+  .gem-mapkey {
+    font-size: 8px;
+    padding: 10px;
+  }
+  .gem-compass {
+    left: 8px;
+    top: 9px;
+  }
+  .gem-panel article.gem-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .gem-mast nav button {
+    font-size: 12px;
+    padding: 0 3px;
+  }
+  .gem-year b {
+    font-size: 17px;
+  }
+  .gem-year {
+    min-width: 58px;
+  }
+  .gem-panel {
+    padding: 18px;
+  }
+  .gem-tools input {
+    font-size: 13px;
+  }
+}

@@ -154,7 +154,7 @@
     "accentColor": "#9B59B6",
     "thumbnail": "",
     "shortDesc": "Director of Morneven Institute. A Jewerlian leader guiding cross-species cooperation.",
-    "fullDesc": "Director Elynra Moonveil is the founding leader of Morneven Institute and one of the most influential Jewerlians of her generation. She established the Institute with the vision of uniting Jewerlians, Humans, and Demi-humans under a shared pursuit of knowledge and peace.\n\nHer mastery of crystal resonance technology is unparalleled, and she personally oversees the most sensitive research projects. Under her leadership, Morneven has become a beacon of hope in a world still scarred by the apocalypse.",
+    "fullDesc": "Director Elynra Moonveil is the current director of Morneven Institute and one of the most influential Jewerlians of her generation. She leads the Institute with the vision of uniting Jewerlians, Humans, and Demi-humans under a shared pursuit of knowledge and peace.\n\nHer mastery of crystal resonance technology is unparalleled, and she personally oversees the most sensitive research projects. Under her leadership, Morneven has become a beacon of hope in a world still scarred by the apocalypse.",
     "stats": {
       "combat": 35,
       "intelligence": 98,
@@ -168,8 +168,8 @@
       {
         "id": "ctr-003",
         "title": "Founding Charter of Morneven",
-        "description": "Drafted and ratified the cross-species cooperation charter that established the Institute as a neutral research and defense body.",
-        "date": "2018-04-02"
+        "description": "Supported the Charter that formalized the Institute’s long-term role in research and defense.",
+        "date": "16 YAR"
       },
       {
         "id": "ctr-004",
