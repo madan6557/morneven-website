@@ -105,7 +105,7 @@ export function ExternalDriveLinks({
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-700/80 px-2 py-1 text-[11px] font-medium text-slate-200 transition hover:border-cyan-400/60 hover:text-cyan-200"
+                  className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-700/80 px-2 text-[11px] font-medium leading-none text-slate-200 transition hover:border-cyan-400/60 hover:text-cyan-200"
                   title="Open in Drive"
                 >
                   Open <ExternalLinkIcon className="size-3" />
@@ -152,7 +152,7 @@ export function ExternalDriveLinks({
               aria-label="Drive provider"
               value={provider}
               onChange={(e) => setProvider(e.target.value as ExternalLinkProvider | "auto")}
-              className="flex-1 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200 focus:border-cyan-400 focus:outline-none"
+              className="h-7 flex-1 rounded-md border border-slate-700 bg-slate-900 px-2 text-xs text-slate-200 focus:border-cyan-400 focus:outline-none"
             >
               <option value="auto">Auto ({DRIVE_PROVIDER_META[detectDriveProvider(url)].short})</option>
               <option value="google-drive">Google Drive</option>
@@ -165,14 +165,14 @@ export function ExternalDriveLinks({
             <button
               type="button"
               onClick={() => { setAdding(false); setError(""); }}
-              className="rounded-md px-2 py-1 text-xs text-slate-400 hover:text-slate-200"
+              className="inline-flex h-7 items-center rounded-md px-2 text-xs text-slate-400 hover:text-slate-200"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={submit}
-              className="rounded-md bg-cyan-500 px-2.5 py-1 text-xs font-medium text-slate-950 hover:bg-cyan-400"
+              className="inline-flex h-7 items-center rounded-md bg-cyan-500 px-2.5 text-xs font-medium text-slate-950 hover:bg-cyan-400"
             >
               Attach
             </button>

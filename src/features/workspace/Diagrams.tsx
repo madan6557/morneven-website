@@ -94,7 +94,7 @@ export function makeStarterDiagram(kind: Diagram["kind"]): Diagram {
     title: "Pipeline Flowchart",
     kind: "flow",
     nodes: [
-      { id: startId, label: "Start", shape: "start", x: 80, y: 120, color: "#34d399" },
+      { id: startId, label: "Start", shape: "start", x: 80, y: 100, color: "#34d399" },
       { id: stepId, label: "Production Step", shape: "step", x: 360, y: 100, notes: "Double-click to expand details or attach External Drive links.", color: "#22d3ee" },
     ],
     edges: [{ id: uid(), from: startId, to: stepId, label: "next", style: "solid" }],

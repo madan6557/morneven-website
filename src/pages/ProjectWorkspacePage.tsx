@@ -286,7 +286,7 @@ function WorkspacePage({ id, userId }: { id: string; userId: string }) {
           {workspace && data && selected === "diagrams" && (
             <div className="flex min-w-0 items-center gap-1.5">
               {activeDiagram && (
-                <div className="flex min-w-0 items-center gap-1 rounded-lg border border-slate-800 bg-slate-950/70 pl-2 pr-1">
+                <div className="flex h-8 min-w-0 items-center gap-1 rounded-lg border border-slate-800 bg-slate-950/70 pl-2 pr-1">
                   <DiagramIcon kind={activeDiagram.kind} className="size-3.5 shrink-0 text-cyan-400" />
                   <select
                     aria-label="Active diagram"
@@ -295,7 +295,7 @@ function WorkspacePage({ id, userId }: { id: string; userId: string }) {
                       setActiveDiagramId(e.target.value);
                       setParams({ view: "diagrams", diagram: e.target.value });
                     }}
-                    className="h-7 max-w-[160px] bg-transparent pr-1 text-xs font-medium text-slate-100 focus:outline-none sm:max-w-[220px]"
+                    className="h-full max-w-[160px] bg-transparent pr-1 text-xs font-medium text-slate-100 focus:outline-none sm:max-w-[220px]"
                   >
                     {data.diagrams.map((d) => <option key={d.id} value={d.id} className="bg-slate-950 text-slate-100">{d.title}</option>)}
                   </select>

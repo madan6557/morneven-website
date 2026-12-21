@@ -118,14 +118,16 @@ export function DetailInspector({
       <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-3.5 py-2.5">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Inspector</span>
         <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={onExpand}
-            title="Open rich detail modal"
-            className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-700 px-2 text-[11px] font-medium text-slate-200 hover:border-cyan-500/60 hover:text-cyan-200"
-          >
-            <Maximize2 className="size-3" /> Expand
-          </button>
+          {target.type !== "flow-edge" && target.type !== "board-edge" && target.type !== "board-frame" && (
+            <button
+              type="button"
+              onClick={onExpand}
+              title="Open rich detail modal"
+              className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-700 px-2 text-[11px] font-medium text-slate-200 hover:border-cyan-500/60 hover:text-cyan-200"
+            >
+              <Maximize2 className="size-3" /> Expand
+            </button>
+          )}
           <button
             type="button"
             aria-label="Close inspector"
