@@ -43,3 +43,50 @@
 .workspace-progress::-webkit-progress-bar { background: hsl(var(--muted)); }
 .workspace-progress::-webkit-progress-value { background: currentColor; border-radius: .5rem; }
 .workspace-progress::-moz-progress-bar { background: currentColor; border-radius: .5rem; }
+
+/* Full-Viewport Canvas Studio */
+.ws-canvas-grid {
+  background-color: #090b12;
+  background-image:
+    radial-gradient(circle at 20% 10%, rgba(34, 211, 238, 0.055), transparent 42%),
+    radial-gradient(circle at 80% 90%, rgba(167, 139, 250, 0.06), transparent 45%),
+    radial-gradient(rgba(148, 163, 184, 0.22) 1px, transparent 1px);
+}
+
+@keyframes ws-dash-flow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.ws-edge-animated {
+  stroke-dasharray: 6 8;
+  animation: ws-dash-flow 1.4s linear infinite;
+}
+
+.ws-motion-paused .ws-edge-animated {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-edge-animated {
+    animation: none;
+    stroke-dasharray: 4 6;
+  }
+}
+
+.ws-studio-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+}
+.ws-studio-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.ws-studio-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 9999px;
+}
+.ws-studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}

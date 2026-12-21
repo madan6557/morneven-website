@@ -110,12 +110,12 @@ function App() {
                 <Route path="/auth/password-reset/confirm" element={<PasswordResetConfirmationPage />} />
                 <Route path="/privacy" element={<PrivacyPolicy />} />
                 <Route path="/terms" element={<TermsOfService />} />
+                <Route path="/projects/:id/workspace" element={<ProjectWorkspacePage />} />
                 <Route element={<AppLayout />}>
                   <Route path="/home" element={<HomePage />} />
                   <Route path="/activity" element={<ActivityPage />} />
                   <Route path="/projects" element={<ProjectsPage />} />
                   <Route path="/projects/:id" element={<ProjectDetail />} />
-                  <Route path="/projects/:id/workspace" element={<ProjectWorkspacePage />} />
                   <Route path="/gallery" element={<GalleryPage />} />
                   <Route path="/gallery/:id" element={<GalleryDetail />} />
                   <Route path="/lore" element={<LorePage />} />
