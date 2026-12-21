@@ -1,283 +1,736 @@
-import { useEffect, useRef, useState } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { Link } from "react-router-dom";
-import { getMapMarkers, getMapImageRemote } from "@/services/api";
-import type { MapMarker, MapZoneStatus } from "@/types";
-import { Plus, Minus, RotateCcw, MapPin, ExternalLink } from "lucide-react";
-import { ContentState } from "@/components/ContentState";
-import { useResolvedImageUrl } from "@/hooks/useResolvedImageUrl";
-
-const STATUS_STYLES: Record<MapZoneStatus, { label: string; color: string; ring: string }> = {
-  safe: { label: "Safe", color: "bg-success", ring: "ring-success/40" },
-  caution: { label: "Caution", color: "bg-accent-yellow", ring: "ring-accent-yellow/40" },
-  danger: { label: "Danger", color: "bg-accent-orange", ring: "ring-accent-orange/40" },
-  restricted: { label: "Restricted", color: "bg-destructive", ring: "ring-destructive/40" },
-  mission: { label: "Mission", color: "bg-secondary", ring: "ring-secondary/40" },
+import {
+  ArrowUpRight,
+  BookOpen,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Compass,
+  Map as MapIcon,
+  Search,
+  LocateFixed,
+  Radio,
+  Route,
+  Layers,
+  Landmark,
+} from "lucide-react";
+import { apiRequest } from "@/services/restClient";
+import { Chart } from "./atlas/Chart";
+import {
+  activity,
+  describe,
+  localDate,
+  number,
+  pad,
+  readFile,
+} from "./atlas/model";
+import type { Atlas, Archive, Pulse, Site } from "./atlas/model";
+import "./atlas/atlas.css";
+const SurveyMap = lazy(() => import("./SurveyMap"));
+const tabs = [
+  ["Atlas", MapIcon],
+  ["Chronicle", BookOpen],
+  ["Calendar", CalendarDays],
+  ["Field map", Layers],
+] as const;
+type Bundle = [Atlas, Archive, string[]];
+const wiki: Record<string, string> = {
+  iron: "places/place-001",
+  hollows: "places/place-003",
+  wastes: "places/place-002",
+  sector: "places/place-004",
+  tideglass: "creatures/crea-007",
 };
-
-export default function MapPage() {
-  const [markers, setMarkers] = useState<MapMarker[]>([]);
-  const [mapImage, setMapImage] = useState<string>("");
-  const [scale, setScale] = useState(1);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [activeMarker, setActiveMarker] = useState<MapMarker | null>(null);
-  const [filter, setFilter] = useState<MapZoneStatus | "all">("all");
-  const [mapStatus, setMapStatus] = useState<"loading" | "ready" | "error">("loading");
-  const [mapError, setMapError] = useState("");
-  const dragRef = useRef<{ startX: number; startY: number; baseX: number; baseY: number } | null>(null);
-  const activePointerRef = useRef<number | null>(null);
-  const viewportRef = useRef<HTMLDivElement | null>(null);
-  const resolvedMapImage = useResolvedImageUrl(mapImage);
-
-  const refresh = async () => {
-    setMapStatus("loading");
-    setMapError("");
-
-    try {
-      const [nextMarkers, nextMapImage] = await Promise.all([
-        getMapMarkers(),
-        getMapImageRemote(),
-      ]);
-      setMarkers(nextMarkers);
-      setMapImage(nextMapImage);
-      setMapStatus("ready");
-    } catch (error) {
-      setMarkers([]);
-      setMapImage("");
-      setMapStatus("error");
-      setMapError(
-        error instanceof Error
-          ? error.message === "Failed to fetch"
-            ? "Network request failed."
-            : error.message
-          : "The live map dataset could not be loaded.",
-      );
-    }
-  };
-
+export default function MapPage({
+  archiveFiles,
+}: { archiveFiles?: Bundle } = {}) {
+  const [bundle, load] = useState<Bundle>(archiveFiles);
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
+  const [tab, setTab] = useState<string>("Atlas");
+  const [live, setLive] = useState<{ data: Pulse; received: number }>();
+  const [offline, setOffline] = useState(false);
+  const [now, clock] = useState(Date.now);
+  const [index, chooseYear] = useState(50);
+  const [history, archiveMode] = useState(false);
+  const [selected, pick] = useState("lira");
+  const [focus, locate] = useState(0);
+  const [layer, filter] = useState("all");
+  const [query, search] = useState("");
+  const [open, expand] = useState(false);
+  const [month, selectMonth] = useState(10);
   useEffect(() => {
-    void refresh();
-    const handleRefresh = () => { void refresh(); };
-    window.addEventListener("morneven:map-changed", handleRefresh);
-    return () => window.removeEventListener("morneven:map-changed", handleRefresh);
-  }, []);
-
-  const visible = filter === "all" ? markers : markers.filter((m) => m.status === filter);
-
-  const applyZoom = (nextScale: number, anchor?: { clientX: number; clientY: number }) => {
-    const clampedScale = Math.max(0.5, Math.min(4, nextScale));
-    if (clampedScale === scale) return;
-
-    if (!anchor || !viewportRef.current) {
-      setScale(clampedScale);
-      return;
-    }
-
-    const rect = viewportRef.current.getBoundingClientRect();
-    const offsetX = anchor.clientX - rect.left - rect.width / 2;
-    const offsetY = anchor.clientY - rect.top - rect.height / 2;
-
-    setPan((currentPan) => ({
-      x: offsetX - ((offsetX - currentPan.x) / scale) * clampedScale,
-      y: offsetY - ((offsetY - currentPan.y) / scale) * clampedScale,
-    }));
-    setScale(clampedScale);
-  };
-
-  const zoomIn = () => applyZoom(scale * 1.25);
-  const zoomOut = () => applyZoom(scale / 1.25);
-  const reset = () => { setScale(1); setPan({ x: 0, y: 0 }); };
-
-  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    const target = e.target;
-    if (target instanceof HTMLElement && target.closest("[data-map-control='true']")) {
-      return;
-    }
-    dragRef.current = { startX: e.clientX, startY: e.clientY, baseX: pan.x, baseY: pan.y };
-    activePointerRef.current = e.pointerId;
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (activePointerRef.current !== e.pointerId || !dragRef.current) return;
-    setPan({
-      x: dragRef.current.baseX + (e.clientX - dragRef.current.startX),
-      y: dragRef.current.baseY + (e.clientY - dragRef.current.startY),
-    });
-  };
-  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (activePointerRef.current === e.pointerId) {
-      dragRef.current = null;
-      activePointerRef.current = null;
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
+    if (archiveFiles) return;
+    const ac = new AbortController();
+    setFailed(false);
+    Promise.all([
+      readFile<Atlas>("atlas", ac.signal),
+      readFile<Archive>("chronicle", ac.signal),
+      readFile<string[]>("land", ac.signal),
+    ])
+      .then((data) => {
+        if (!ac.signal.aborted) load(data);
+      })
+      .catch(() => {
+        if (!ac.signal.aborted) setFailed(true);
+      });
+    return () => ac.abort();
+  }, [attempt, archiveFiles]);
+  useEffect(() => {
+    if (archiveFiles) return;
+    const ac = new AbortController();
+    let pending = false;
+    const refresh = async () => {
+      if (pending || document.hidden) return;
+      pending = true;
+      try {
+        const data = await apiRequest<Pulse>("/map/pulse", {
+          signal: ac.signal,
+          timeoutMs: 5500,
+        });
+        if (!ac.signal.aborted && data?.regions) {
+          const received = Date.now();
+          setLive({ data, received });
+          setOffline(false);
+          clock(received);
+        } else if (!ac.signal.aborted) setOffline(true);
+      } catch {
+        if (!ac.signal.aborted) setOffline(true);
+      } finally {
+        pending = false;
       }
-    }
-  };
-  const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
-    applyZoom(scale * factor, { clientX: e.clientX, clientY: e.clientY });
-  };
-
-  return (
-    <div className="mx-auto max-w-7xl p-4 sm:p-6 md:p-8 space-y-4">
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-          <h1 className="font-display text-xl sm:text-2xl tracking-[0.1em] text-primary">Gemora map</h1>
-          <div className="mecha-line w-32 mt-2" />
-          <p className="text-sm font-body text-muted-foreground mt-2">Drag to pan. Select a marker for details.</p>
-        </div>
-      </div>
-
-      {mapStatus === "error" && (
-        <ContentState
-          kind="error"
-          title="Live map data unavailable"
-          description={`Showing the base map. ${mapError}`}
-          actionLabel="Retry"
-          onAction={() => { void refresh(); }}
-          className="bg-card/65"
-        />
-      )}
-
-      {/* Filter */}
-      <div className="flex flex-wrap gap-2">
-        <button aria-pressed={filter === "all"} onClick={() => setFilter("all")} className={`px-3 py-2 text-xs font-display tracking-wider uppercase border rounded-sm transition-colors ${filter === "all" ? "bg-primary text-primary-foreground border-primary" : "border-border text-foreground/80 hover:bg-muted"}`}>All</button>
-        {(Object.keys(STATUS_STYLES) as MapZoneStatus[]).map((s) => (
-          <button key={s} aria-pressed={filter === s} onClick={() => setFilter(s)} className={`flex items-center gap-1.5 px-3 py-2 text-xs font-display tracking-wider uppercase border rounded-sm transition-colors ${filter === s ? "bg-primary text-primary-foreground border-primary" : "border-border text-foreground/80 hover:bg-muted"}`}>
-            <span className={`h-2 w-2 rounded-full ${STATUS_STYLES[s].color}`} />
-            {STATUS_STYLES[s].label}
+    };
+    void refresh();
+    const poll = window.setInterval(refresh, 60000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(poll);
+      document.removeEventListener("visibilitychange", refresh);
+      ac.abort();
+    };
+  }, [attempt, archiveFiles]);
+  useEffect(() => {
+    if (!live || history || offline) return;
+    const elapsed =
+      live.data.server_ms - live.data.anchor_ms + Date.now() - live.received;
+    const id = window.setTimeout(
+      () => clock(Date.now()),
+      60000 - (elapsed % 60000),
+    );
+    return () => window.clearTimeout(id);
+  }, [live, history, offline, now]);
+  if (!bundle)
+    return (
+      <div className="p-10 text-center">
+        {failed ? (
+          <button onClick={() => retry((v) => v + 1)}>
+            Map unavailable · Retry
           </button>
-        ))}
+        ) : (
+          "Opening the Gemora atlas…"
+        )}
       </div>
-
-      {/* Map viewport */}
-      <div className="relative hud-border bg-card overflow-hidden h-[60vh] sm:h-[70vh]">
-        {/* Zoom controls */}
-        <div className="absolute top-3 right-3 z-30 flex flex-col gap-1">
-          <button data-map-control="true" onClick={zoomIn} className="h-10 w-10 rounded-sm border border-border bg-background/90 backdrop-blur flex items-center justify-center hover:bg-muted transition-colors" aria-label="Zoom in"><Plus className="h-4 w-4" /></button>
-          <button data-map-control="true" onClick={zoomOut} className="h-10 w-10 rounded-sm border border-border bg-background/90 backdrop-blur flex items-center justify-center hover:bg-muted transition-colors" aria-label="Zoom out"><Minus className="h-4 w-4" /></button>
-          <button data-map-control="true" onClick={reset} className="h-10 w-10 rounded-sm border border-border bg-background/90 backdrop-blur flex items-center justify-center hover:bg-muted transition-colors" aria-label="Reset view"><RotateCcw className="h-3.5 w-3.5" /></button>
+    );
+  const [atlas, archive, land] = bundle;
+  const year = archive.years[index];
+  const site = atlas.sites.find((s) => s.id === selected)!;
+  const zone = atlas.zones.find((z) => z.id === site.zone)!;
+  const pulse = history ? undefined : live?.data;
+  const active = pulse?.regions.find((r) => r.id === site.id);
+  const last = year.regions[site.id];
+  const stats = active
+    ? {
+        population: active.population,
+        food: active.food_security,
+        mood: active.sentiment,
+        temp: active.temp_c,
+        weather: active.weather,
+      }
+    : last;
+  const elapsed = pulse
+    ? pulse.server_ms -
+      pulse.anchor_ms +
+      (offline ? 0 : Math.max(0, now - live!.received))
+    : 0;
+  const local = pulse
+    ? localDate(archive.tick, elapsed, site.offset)
+    : localDate(archive.tick - (64 - year.year) * 364, 0, 0);
+  const shoal = atlas.changes.filter((c) => c.year <= local.year).pop()!;
+  const shoalPanel = site.id === "lira" && (
+    <article>
+      <small>Western bank · {shoal.year} YAR</small>
+      <h3>{shoal.title}</h3>
+      <p>{shoal.description}</p>
+      <button className="gem-jump" onClick={() => changeSite(site, true)}>
+        <LocateFixed /> Inspect island
+      </button>
+    </article>
+  );
+  const months = Object.keys(atlas.months),
+    days = Object.keys(atlas.days);
+  const closed = pulse
+    ? pulse.routes.filter((r) => !r.active).map((r) => r.id)
+    : year.closed;
+  const paths = atlas.routes.filter((r) => r.a === site.id || r.b === site.id);
+  const reports = pulse?.events
+    .filter((e) => e.target === site.id)
+    .slice(-2)
+    .reverse();
+  const calendar = (pulse?.calendar || archive.calendar).filter(
+    (r) => local.year >= r.since && (local.year - r.since) % r.interval === 0,
+  );
+  const rite = activity(calendar, local, site);
+  const results = atlas.sites.filter((s) =>
+    [
+      s.name,
+      s.biome,
+      s.id === "lira" ? "Morneven Institute Banjarbaru Kalimantan" : "",
+      s.id === "iron" ? "Morneven HQ" : "",
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.toLowerCase().trim()),
+  );
+  function changeSite(s: Site, move = false) {
+    pick(s.id);
+    search("");
+    expand(false);
+    if ((layer === "wild" && !s.wild) || (layer === "cities" && s.wild))
+      filter("all");
+    if (move) locate((v) => v + 1);
+  }
+  function byYear(i: number) {
+    chooseYear(i);
+    archiveMode(true);
+    if (tab !== "Calendar") setTab("Chronicle");
+  }
+  function present() {
+    archiveMode(false);
+    chooseYear(50);
+    setTab("Atlas");
+  }
+  const timeLabel = pulse
+    ? pad(local.hour) + ":" + pad(local.minute)
+    : "16 Halwen";
+  const dateLabel = pulse
+    ? days[local.weekday] +
+      ", " +
+      local.day +
+      " " +
+      months[local.month] +
+      " · " +
+      local.year +
+      " YAR"
+    : year.year + " YAR";
+  return (
+    <section className="gem">
+      <header className="gem-mast">
+        <div className="gem-mark">
+          <Compass size={33} strokeWidth={1.3} />
+          <div>
+            <h1>Gemora</h1>
+            <small>World atlas</small>
+          </div>
         </div>
-
-        <div
-          ref={viewportRef}
-          className="absolute inset-0 cursor-grab active:cursor-grabbing select-none touch-none"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
-          onPointerLeave={onPointerUp}
-          onWheel={onWheel}
-        >
-          <div
-            className="absolute inset-0 origin-center transition-transform duration-100 ease-out"
-            style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})` }}
-          >
-            {resolvedMapImage ? (
-              <img
-                src={resolvedMapImage}
-                alt="Gemora map"
-                className="w-full h-full object-contain pointer-events-none"
-                draggable={false}
-                onError={() => setMapImage("")}
+        <nav>
+          {tabs
+            .filter(([n]) => !archiveFiles || n !== "Field map")
+            .map(([name, Icon]) => (
+              <button
+                key={name}
+                aria-pressed={tab === name}
+                onClick={() => {
+                  setTab(name);
+                  if (name === "Chronicle") archiveMode(true);
+                  if (name === "Calendar") selectMonth(local.month);
+                }}
+              >
+                <Icon />
+                {name}
+              </button>
+            ))}
+        </nav>
+        <div className="gem-date">
+          <b>{timeLabel}</b>
+          <small>{dateLabel}</small>
+        </div>
+      </header>
+      {tab === "Field map" ? (
+        <div className="gem-legacy">
+          <Suspense fallback="Loading field map…">
+            <SurveyMap />
+          </Suspense>
+        </div>
+      ) : (
+        <>
+          <div className="gem-tools">
+            <div
+              className="gem-search"
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node))
+                  expand(false);
+              }}
+            >
+              <Search />
+              <input
+                aria-label="Find a region"
+                value={query}
+                placeholder="Find a region or biome"
+                onFocus={() => expand(true)}
+                onChange={(e) => {
+                  search(e.target.value);
+                  expand(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") expand(false);
+                  if (e.key === "Enter" && results.length)
+                    changeSite(results[0], true);
+                }}
               />
-            ) : (
-              // SVG placeholder map of Gemora
-              <svg viewBox="0 0 1000 700" className="w-full h-full pointer-events-none" preserveAspectRatio="xMidYMid meet">
-                <defs>
-                  <radialGradient id="bg" cx="50%" cy="50%" r="70%">
-                    <stop offset="0%" stopColor="hsl(var(--card))" />
-                    <stop offset="100%" stopColor="hsl(var(--background))" />
-                  </radialGradient>
-                  <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-                    <path d="M 40 0 L 0 0 0 40" fill="none" stroke="hsl(var(--border))" strokeWidth="0.5" opacity="0.4" />
-                  </pattern>
-                </defs>
-                <rect width="1000" height="700" fill="url(#bg)" />
-                <rect width="1000" height="700" fill="url(#grid)" />
-                {/* Stylized landmasses */}
-                <path d="M 200 200 Q 350 150 500 220 T 800 250 Q 850 350 750 450 T 500 500 Q 300 480 220 380 Z" fill="hsl(var(--muted))" stroke="hsl(var(--primary))" strokeWidth="1.5" opacity="0.6" />
-                <path d="M 150 500 Q 250 480 320 530 T 480 580 Q 420 620 320 620 T 180 580 Z" fill="hsl(var(--muted))" stroke="hsl(var(--primary))" strokeWidth="1.5" opacity="0.5" />
-                <text x="500" y="60" textAnchor="middle" className="font-display" fontSize="32" fill="hsl(var(--muted-foreground))" opacity="0.3" letterSpacing="8">GEMORA</text>
-              </svg>
-            )}
-
-            {/* Markers pan and zoom with map position, but counter-scale so their UI size stays stable. */}
-            {visible.map((m) => {
-              const style = STATUS_STYLES[m.status];
-              return (
+              {open && (
+                <div className="gem-results">
+                  {results.map((s) => (
+                    <button key={s.id} onClick={() => changeSite(s, true)}>
+                      {s.name}
+                      <small>DL-{s.danger}</small>
+                    </button>
+                  ))}
+                  {!results.length && <p>No matching region</p>}
+                </div>
+              )}
+            </div>
+            <select
+              aria-label="Map layer"
+              value={layer}
+              onChange={(e) => {
+                const v = e.target.value;
+                filter(v);
+                if (v === "wild" && !site.wild) pick("lantern");
+                if (v === "cities" && site.wild) pick("lira");
+              }}
+            >
+              <option value="all">All regions</option>
+              <option value="cities">Settlements</option>
+              <option value="wild">Wild zones</option>
+              <option value="routes">Trade routes</option>
+              <option value="coasts">Lost coastlines</option>
+              <option value="risk">Danger levels</option>
+            </select>
+            <button
+              className="gem-branch"
+              onClick={() => {
+                filter("all");
+                changeSite(atlas.sites[0], true);
+                setTab("Atlas");
+              }}
+            >
+              <LocateFixed />
+              Banjarbaru
+            </button>
+            <button
+              disabled={!!archiveFiles && !history}
+              className={"gem-status " + (pulse && !offline ? "online" : "")}
+              onClick={() => {
+                present();
+                retry((v) => v + 1);
+              }}
+              title="Return to the latest survey and retry connection"
+            >
+              <Radio />
+              {history
+                ? "Return to present"
+                : offline
+                  ? pulse
+                    ? "Offline · " +
+                      new Date(live!.received).toLocaleTimeString()
+                    : "Archive · Retry"
+                  : pulse
+                    ? "Live pulse"
+                    : archiveFiles
+                      ? "Survey · 64 YAR"
+                      : "Connecting"}
+            </button>
+          </div>
+          <div className="gem-body">
+            <div className="gem-main">
+              <Chart
+                atlas={atlas}
+                land={land}
+                site={site}
+                onPick={(s) => {
+                  changeSite(s);
+                  setTab("Atlas");
+                }}
+                layer={layer}
+                shoal={shoal.shape}
+                closed={closed}
+                focus={focus}
+              />
+              <section className="gem-time">
+                <div className="gem-year">
+                  <small>{pulse ? "Present" : "Archive"}</small>
+                  <b>{pulse ? local.year : year.year} YAR</b>
+                </div>
                 <button
-                  key={m.id}
-                  data-map-control="true"
-                  onClick={(e) => { e.stopPropagation(); setActiveMarker(m); }}
-                  className="absolute"
-                  style={{ left: `${m.x * 100}%`, top: `${m.y * 100}%` }}
-                  aria-label={m.name}
+                  aria-label="Previous year"
+                  disabled={index === 0}
+                  onClick={() => byYear(index - 1)}
                 >
-                  <span
-                    className="-translate-x-1/2 -translate-y-1/2"
-                    style={{ transform: `translate(-50%, -50%) scale(${1 / scale})` }}
-                  >
-                    <span className={`group flex flex-col items-center gap-1 transition-transform hover:scale-110 ${style.ring}`}>
-                      <span className={`h-3 w-3 rounded-full ${style.color} ring-4 ${style.ring} animate-pulse`} />
-                      <span className="whitespace-nowrap rounded-sm bg-background/80 px-1.5 py-0.5 text-[10px] font-display tracking-wider uppercase text-foreground backdrop-blur">
-                        {m.name}
-                      </span>
-                    </span>
-                  </span>
+                  <ChevronLeft />
                 </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Active marker info card */}
-        {activeMarker && (
-          <div data-map-control="true" className="absolute bottom-3 left-3 right-3 sm:right-auto sm:max-w-sm z-30 hud-border bg-background/95 backdrop-blur p-4 space-y-2">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <MapPin className="h-4 w-4 text-primary flex-shrink-0" />
-                <h3 className="font-heading text-sm tracking-wider text-foreground truncate">{activeMarker.name}</h3>
-              </div>
-              <button data-map-control="true" onClick={() => setActiveMarker(null)} className="text-muted-foreground hover:text-foreground text-xs">✕</button>
+                <div className="gem-scale">
+                  <input
+                    aria-label="Chronicle year"
+                    type="range"
+                    min={14}
+                    max={64}
+                    value={year.year}
+                    onChange={(e) => byYear(Number(e.target.value) - 14)}
+                  />
+                  <div>
+                    {[14, 24, 34, 44, 54, 64].map((y) => (
+                      <button key={y} onClick={() => byYear(y - 14)}>
+                        {y}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <button
+                  aria-label="Next year"
+                  disabled={index === 50}
+                  onClick={() => byYear(index + 1)}
+                >
+                  <ChevronRight />
+                </button>
+              </section>
             </div>
-            <div className="flex items-center gap-2">
-              <span className={`h-2 w-2 rounded-full ${STATUS_STYLES[activeMarker.status].color}`} />
-              <span className="text-[10px] font-display tracking-wider uppercase text-muted-foreground">{STATUS_STYLES[activeMarker.status].label} Zone</span>
-            </div>
-            <p className="text-xs font-body text-foreground/80">{activeMarker.description}</p>
-            {activeMarker.loreLink && (
-              <Link data-map-control="true" to={activeMarker.loreLink} className="inline-flex items-center gap-1 text-xs font-heading text-primary hover:underline">
-                Open Wiki Entry <ExternalLink className="h-3 w-3" />
-              </Link>
-            )}
+            <aside key={tab + site.id} className="gem-panel">
+              {tab === "Calendar" ? (
+                <>
+                  <small>Civil calendar · {local.year} YAR</small>
+                  <div className="gem-title">
+                    <button
+                      aria-label="Previous month"
+                      onClick={() => selectMonth((month + 12) % 13)}
+                    >
+                      <ChevronLeft />
+                    </button>
+                    <h2>{months[month]}</h2>
+                    <button
+                      aria-label="Next month"
+                      onClick={() => selectMonth((month + 1) % 13)}
+                    >
+                      <ChevronRight />
+                    </button>
+                  </div>
+                  <p>{atlas.months[months[month]]}</p>
+                  <div className="gem-days">
+                    {days.map((day) => (
+                      <span key={day} title={day}>
+                        {day.slice(0, 2)}
+                      </span>
+                    ))}
+                    {Array.from({ length: 28 }, (_, i) => {
+                      const event = calendar.filter(
+                        (o) => o.day === month * 28 + i + 1,
+                      );
+                      return (
+                        <span
+                          key={i}
+                          className={
+                            (event.length ? "observed " : "") +
+                            (month === local.month && local.day === i + 1
+                              ? "today"
+                              : "")
+                          }
+                          title={event.map((o) => o.name).join(" / ")}
+                        >
+                          {i + 1}
+                        </span>
+                      );
+                    })}
+                  </div>
+                  {calendar
+                    .filter((o) => Math.floor((o.day - 1) / 28) === month)
+                    .sort((a, b) => a.day - b.day)
+                    .map((o) => (
+                      <article key={o.id}>
+                        <strong>
+                          {((o.day - 1) % 28) + 1} · {o.name}
+                        </strong>
+                        <p>
+                          {pad(o.hour)}:00 local ·{" "}
+                          {o.id === "light" && local.year < 16
+                            ? "Crews fall silent for a minute."
+                            : o.rite}
+                        </p>
+                      </article>
+                    ))}
+                  <details>
+                    <summary>Seven days of the watch</summary>
+                    {days.map((d) => (
+                      <p key={d}>
+                        <strong>{d}</strong> · {atlas.days[d]}
+                      </p>
+                    ))}
+                  </details>
+                  <details>
+                    <summary>All thirteen months</summary>
+                    {months.map((m, i) => (
+                      <button key={m} onClick={() => selectMonth(i)}>
+                        {pad(i + 1)} · {m}
+                      </button>
+                    ))}
+                  </details>
+                  <p className="gem-note">
+                    26 hours per day · 364 days per year. The modern register
+                    uses today’s names for earlier dates. Year 0 marks Earth
+                    year 6557.
+                  </p>
+                </>
+              ) : tab === "Chronicle" ? (
+                <>
+                  <small>Anniversary record · {year.year} YAR</small>
+                  <h2>{year.title}</h2>
+                  <p>{year.story}</p>
+                  <button
+                    className="gem-jump"
+                    onClick={() => {
+                      changeSite(
+                        atlas.sites.find((s) => s.id === year.place)!,
+                        true,
+                      );
+                      setTab("Atlas");
+                    }}
+                  >
+                    <LocateFixed />
+                    {atlas.sites.find((s) => s.id === year.place)?.name}
+                    <ArrowUpRight />
+                  </button>
+                  <article>
+                    <small>World survey · 16 Halwen</small>
+                    <dl>
+                      <dt>Population</dt>
+                      <dd>{number(year.population)}</dd>
+                      <dt>Price index</dt>
+                      <dd>
+                        {(pulse && live?.data.currency && !history
+                          ? live.data.currency.global_cpi
+                          : year.cpi
+                        ).toFixed(2)}
+                      </dd>
+                      {(typeof (pulse && live?.data.currency && !history
+                        ? live.data.currency.idr_per_krm
+                        : year.idr_per_krm) === "number") && (
+                        <>
+                          <dt>
+                            {pulse && live?.data.currency && !history
+                              ? "Kron live (IDR)"
+                              : "Kron ref (IDR)"}
+                          </dt>
+                          <dd>
+                            Rp{" "}
+                            {(pulse && live?.data.currency && !history
+                              ? live.data.currency.idr_per_krm
+                              : year.idr_per_krm!
+                            ).toLocaleString("id-ID", {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                          </dd>
+                        </>
+                      )}
+                      <dt>Recorded events</dt>
+                      <dd>{year.events}</dd>
+                      <dt>Closed routes</dt>
+                      <dd>{year.closed.length}</dd>
+                    </dl>
+                  </article>
+                  {shoalPanel}
+                  <article>
+                    <small>History of {site.name}</small>
+                    {last ? (
+                      <>
+                        <h3>{number(last.population)} residents</h3>
+                        <p>
+                          {last.storms} storm days · {last.shortfalls} supply
+                          alerts
+                        </p>
+                        <p>
+                          {last.dispatch ||
+                            "No significant local dispatch recorded."}
+                        </p>
+                      </>
+                    ) : (
+                      <p>{describe(site, local.year)}</p>
+                    )}
+                  </article>
+                  <details>
+                    <summary>Historical milestones</summary>
+                    <p>
+                      0 YAR · The Final Resonance
+                      <br />2 YAR · Pact of Sharing
+                      <br />5 YAR · Morneven Institute founded
+                      <br />
+                      14 YAR · War of Light
+                      <br />
+                      16 YAR · Founding Charter
+                    </p>
+                  </details>
+                  <p className="gem-note">
+                    Annual accounts combine established milestones with
+                    reconstructed local history. Figures come from the
+                    simulation. Move the year slider to compare surveys.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div className="gem-kicker">
+                    <small>{site.wild ? "Wild zone" : "Regional survey"}</small>
+                    <span>DL-{site.danger}</span>
+                  </div>
+                  <h2>{site.name}</h2>
+                  <div className="gem-coords">
+                    {Math.abs(site.y).toFixed(3)}° {site.y < 0 ? "S" : "N"}
+                    &nbsp;
+                    {Math.abs(site.x).toFixed(3)}° {site.x < 0 ? "W" : "E"}
+                  </div>
+                  {site.id === "lira" && (
+                    <h3 className="gem-institute">
+                      <Landmark />
+                      Morneven · Banjarbaru branch
+                    </h3>
+                  )}
+                  <p>{describe(site, local.year)}</p>
+                  {shoalPanel}
+                  {rite && (
+                    <button
+                      className="gem-rite"
+                      onClick={() => {
+                        selectMonth(local.month);
+                        setTab("Calendar");
+                      }}
+                    >
+                      <CalendarDays />
+                      {rite}
+                    </button>
+                  )}
+                  {stats && (
+                    <article className="gem-grid">
+                      <div>
+                        <small>Residents</small>
+                        <b>{number(stats.population)}</b>
+                      </div>
+                      <div>
+                        <small>
+                          {stats.weather.replace(/([a-z])([A-Z])/g, "$1 $2")}
+                        </small>
+                        <b>{stats.temp.toFixed(1)}°C</b>
+                      </div>
+                      <div>
+                        <small>Food coverage</small>
+                        <b>{Math.round(stats.food * 100)}%</b>
+                      </div>
+                      <div>
+                        <small>Sentiment</small>
+                        <b>{stats.mood.toFixed(1)}</b>
+                      </div>
+                    </article>
+                  )}
+                  <article>
+                    <small>{site.biome}</small>
+                    <h3>{zone.name}</h3>
+                    <p>{zone.description}</p>
+                    <div
+                      className="gem-rain"
+                      aria-label="Monthly rainfall pattern"
+                    >
+                      {zone.monthly_rainfall.map((val, i) => (
+                        <span
+                          className={i === local.month ? "current" : ""}
+                          key={i}
+                          title={
+                            months[i] + " · " + zone.monthly_temp_c[i] + "°C"
+                          }
+                          style={{ height: val * 100 + "%" }}
+                        />
+                      ))}
+                    </div>
+                    <div className="gem-caption">
+                      Seasonal rainfall · 13 months
+                    </div>
+                  </article>
+                  {site.council && (
+                    <p>
+                      {site.council}
+                      <br />
+                      {site.goods}
+                    </p>
+                  )}
+                  {!!paths.length && (
+                    <details open={layer === "routes"}>
+                      <summary>
+                        <Route />
+                        Connections · {paths.length}
+                      </summary>
+                      {paths.map((r) => {
+                        const to = atlas.sites.find(
+                          (p) => p.id === (r.a === site.id ? r.b : r.a),
+                        )!;
+                        return (
+                          <button
+                            key={r.id}
+                            onClick={() => changeSite(to, true)}
+                          >
+                            {to.name}
+                            <small>
+                              {closed.includes(r.id)
+                                ? "Closed"
+                                : pulse?.routes.find((p) => p.id === r.id)
+                                      ?.status === "detour:migration"
+                                  ? "Detour"
+                                  : r.mode}
+                            </small>
+                          </button>
+                        );
+                      })}
+                    </details>
+                  )}
+                  <details>
+                    <summary>Origin of the name</summary>
+                    <p>{site.root}</p>
+                  </details>
+                  {(pulse ? reports?.length : !!last?.dispatch) ? (
+                    <article>
+                      <small>Dispatches</small>
+                      {pulse ? (
+                        reports?.map((e, i) => (
+                          <p key={i}>
+                            {e.date} · {e.message}
+                          </p>
+                        ))
+                      ) : (
+                        <p>{last.dispatch}</p>
+                      )}
+                    </article>
+                  ) : null}
+                  {!archiveFiles && wiki[site.id] && (
+                    <Link className="gem-jump" to={"/lore/" + wiki[site.id]}>
+                      Open lore entry <ArrowUpRight />
+                    </Link>
+                  )}
+                  <p className="gem-note">
+                    Earth 6557 · Reconstructed coastlines based on Natural
+                    Earth. Survey points represent regions. Routes show
+                    connections, not navigational tracks.
+                  </p>
+                </>
+              )}
+            </aside>
           </div>
-        )}
-
-        {mapStatus === "loading" && !mapImage && markers.length === 0 && (
-          <div className="absolute inset-x-3 bottom-3 z-30 sm:inset-x-auto sm:right-3 sm:max-w-sm">
-            <ContentState
-              kind="loading"
-              title="Loading map"
-              compact
-              className="bg-background/95 backdrop-blur"
-            />
-          </div>
-        )}
-
-        {mapStatus === "ready" && visible.length === 0 && (
-          <div className="absolute inset-x-3 bottom-3 z-30 sm:inset-x-auto sm:right-3 sm:max-w-sm">
-            <ContentState
-              kind="empty"
-              title={filter === "all" ? "No map markers yet" : "No markers match this filter"}
-              actionLabel={filter === "all" ? undefined : "Show all zones"}
-              onAction={() => setFilter("all")}
-              compact
-              className="bg-background/95 backdrop-blur"
-            />
-          </div>
-        )}
-      </div>
-    </div>
+        </>
+      )}
+    </section>
   );
 }
