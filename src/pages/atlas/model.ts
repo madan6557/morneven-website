@@ -83,9 +83,12 @@ export interface Pulse {
     global_cpi: number;
     global_purchasing_power: number;
   };
+  markets?: { region_id: string; commodity_id: string; price_krm: number }[];
+  factions?: { id: string; name: string; local_cpi: number; at_war: boolean }[];
   calendar: Rite[];
   regions: {
     id: string;
+    faction_id?: string;
     temp_c: number;
     weather: string;
     population: number;

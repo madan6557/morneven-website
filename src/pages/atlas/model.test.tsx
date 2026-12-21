@@ -7,7 +7,10 @@ import atlas from "../../../public/gemora/atlas.json";
 import chronicle from "../../../public/gemora/chronicle.json";
 
 const request = vi.hoisted(() => vi.fn());
-vi.mock("@/services/restClient", () => ({ apiRequest: request }));
+vi.mock("@/services/restClient", () => ({
+  getApiBaseUrl: () => "/api",
+  apiRequest: request,
+}));
 const site = atlas.sites.find((s) => s.id === "lira")!;
 const tick = chronicle.tick;
 

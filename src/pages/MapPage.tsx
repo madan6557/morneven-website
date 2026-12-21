@@ -15,7 +15,7 @@ import {
   Layers,
   Landmark,
 } from "lucide-react";
-import { apiRequest } from "@/services/restClient";
+import { apiRequest, getApiBaseUrl } from "@/services/restClient";
 import { Chart } from "./atlas/Chart";
 import {
   activity,
@@ -102,9 +102,18 @@ export default function MapPage({
       }
     };
     void refresh();
-    const poll = window.setInterval(refresh, 60000);
+    const stream =
+      typeof EventSource === "undefined"
+        ? null
+        : new EventSource(getApiBaseUrl() + "/map/pulse/stream");
+    if (stream) stream.onmessage = () => void refresh();
+    let minute = 0;
+    const poll = window.setInterval(() => {
+      if (stream?.readyState !== 1 || ++minute % 5 === 0) void refresh();
+    }, 60000);
     document.addEventListener("visibilitychange", refresh);
     return () => {
+      stream?.close();
       window.clearInterval(poll);
       document.removeEventListener("visibilitychange", refresh);
       ac.abort();
@@ -138,6 +147,7 @@ export default function MapPage({
   const zone = atlas.zones.find((z) => z.id === site.zone)!;
   const pulse = history ? undefined : live?.data;
   const active = pulse?.regions.find((r) => r.id === site.id);
+  const faction = pulse?.factions?.find((f) => f.id === active?.faction_id);
   const last = year.regions[site.id];
   const stats = active
     ? {
@@ -520,9 +530,9 @@ export default function MapPage({
                           : year.cpi
                         ).toFixed(2)}
                       </dd>
-                      {(typeof (pulse && live?.data.currency && !history
+                      {typeof (pulse && live?.data.currency && !history
                         ? live.data.currency.idr_per_krm
-                        : year.idr_per_krm) === "number") && (
+                        : year.idr_per_krm) === "number" && (
                         <>
                           <dt>
                             {pulse && live?.data.currency && !history
@@ -603,7 +613,6 @@ export default function MapPage({
                     </h3>
                   )}
                   <p>{describe(site, local.year)}</p>
-                  {shoalPanel}
                   {rite && (
                     <button
                       className="gem-rite"
@@ -638,6 +647,42 @@ export default function MapPage({
                       </div>
                     </article>
                   )}
+                  {pulse?.currency && (
+                    <article>
+                      <small>Gemora Kron · KRM</small>
+                      <dl>
+                        <dt>Global CPI</dt>
+                        <dd>{pulse.currency.global_cpi.toFixed(2)}</dd>
+                        <dt>Purchasing power</dt>
+                        <dd>
+                          {pulse.currency.global_purchasing_power.toFixed(3)}×
+                        </dd>
+                        <dt>1 KRM</dt>
+                        <dd>Rp {number(pulse.currency.idr_per_krm)}</dd>
+                      </dl>
+                      {faction && (
+                        <p>
+                          {faction.name} ·{" "}
+                          {faction.at_war ? "At war" : "No active war"} · CPI{" "}
+                          {faction.local_cpi.toFixed(2)}
+                        </p>
+                      )}
+                      {active && pulse.markets && (
+                        <details>
+                          <summary>Market prices · KRM</summary>
+                          {pulse.markets
+                            .filter((m) => m.region_id === site.id)
+                            .map((m) => (
+                              <dl key={m.commodity_id}>
+                                <dt>{m.commodity_id.replace(/_/g, " ")}</dt>
+                                <dd>{m.price_krm.toFixed(2)}</dd>
+                              </dl>
+                            ))}
+                        </details>
+                      )}
+                    </article>
+                  )}
+                  {shoalPanel}
                   <article>
                     <small>{site.biome}</small>
                     <h3>{zone.name}</h3>
