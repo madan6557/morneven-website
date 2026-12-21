@@ -23,11 +23,35 @@ export type WorkItem = {
   status: Status; priority: "low" | "normal" | "high" | "urgent"; assignee: string;
   start: string; due: string; blockers: string; notes: string; dependsOn: string[]; completedOn: string;
 };
+
+export type ExternalLinkProvider = "google-drive" | "onedrive" | "dropbox" | "mega" | "webdav" | "other";
+export type ExternalLinkKind = "folder" | "file" | "video" | "doc" | "other";
+export type ExternalLink = {
+  id: string;
+  label: string;
+  url: string;
+  provider: ExternalLinkProvider;
+  kind: ExternalLinkKind;
+};
+
 export type Resource =
   | { kind: "content"; category: ContentKind; id: string }
   | { kind: "record"; projectId: string; databaseId: string; recordId: string }
-  | { kind: "task"; projectId: string; recordId: string };
-export type CatalogItem = { reference: Resource; title: string; group: string; values?: Record<string, string | number | boolean> };
+  | { kind: "task"; projectId: string; recordId: string }
+  | { kind: "page"; projectId: string; recordId: string }
+  | { kind: "report"; projectId: string; recordId: string };
+
+export type CatalogItem = {
+  reference: Resource;
+  title: string;
+  group: string;
+  category?: string;
+  summary?: string;
+  thumbnail?: string;
+  status?: string;
+  progress?: number;
+  values?: Record<string, string | number | boolean>;
+};
 export type Catalog = { resources: CatalogItem[]; people: string[]; assignees: string[]; teams: Array<{ id: string; name: string }> };
 export type FieldKind = "text" | "number" | "date" | "select" | "checkbox" | "relation" | "rollup" | "formula";
 export type Calculation = "count" | "sum" | "average" | "percent" | "add" | "subtract" | "multiply" | "divide";
@@ -40,13 +64,102 @@ export type View = {
   sortField?: string; direction: "asc" | "desc"; filterField?: string; filterValue: string;
 };
 export type Database = { id: string; title: string; fields: Field[]; records: RecordRow[]; views: View[] };
-export type FlowNode = { id: string; label: string; x: number; y: number; shape: "start" | "step" | "decision"; resource?: Resource };
-export type Edge = { id: string; from: string; to: string; label: string };
+
+export type EdgeStyle = "solid" | "dashed" | "animated";
+export type Edge = { id: string; from: string; to: string; label: string; style?: EdgeStyle; color?: string };
+export type FlowNode = {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  shape: "start" | "step" | "decision";
+  resource?: Resource;
+  notes?: string;
+  color?: string;
+  status?: string;
+  width?: number;
+  height?: number;
+  links?: ExternalLink[];
+};
 export type Flowchart = { id: string; title: string; kind: "flow"; nodes: FlowNode[]; edges: Edge[] };
-export type Shot = { id: string; name: string; notes: string; taskId?: string; statuses: Record<string, Status> };
-export type Sequence = { id: string; name: string; shots: Shot[] };
-export type StarChart = { id: string; title: string; kind: "star"; stages: Array<{ id: string; name: string }>; sequences: Sequence[] };
-export type Diagram = Flowchart | StarChart | { id: string; title: string; kind: "connections" };
+
+export type StarStage = { id: string; name: string; color?: string; description?: string };
+export type Shot = {
+  id: string;
+  name: string;
+  notes: string;
+  taskId?: string;
+  statuses: Record<string, Status>;
+  duration?: string;
+  frames?: string;
+  version?: string;
+  mediaUrl?: string;
+  refUrl?: string;
+  links?: ExternalLink[];
+  resource?: Resource;
+};
+export type Sequence = {
+  id: string;
+  name: string;
+  shots: Shot[];
+  summary?: string;
+  links?: ExternalLink[];
+  resource?: Resource;
+};
+export type StarChart = { id: string; title: string; kind: "star"; stages: StarStage[]; sequences: Sequence[] };
+
+export type CustomRelationEdge = { id: string; from: string; to: string; label: string; style?: EdgeStyle };
+export type ConnectionsDiagram = {
+  id: string;
+  title: string;
+  kind: "connections";
+  pinned?: Record<string, { x: number; y: number }>;
+  customEdges?: CustomRelationEdge[];
+  hiddenGroups?: string[];
+};
+
+export type BoardNode = {
+  id: string;
+  title: string;
+  body?: string;
+  cardKind: "entity" | "note" | "media" | "link";
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  color?: string;
+  status?: string;
+  resource?: Resource;
+  links?: ExternalLink[];
+};
+export type BoardFrame = {
+  id: string;
+  title: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  color?: string;
+};
+export type SpatialBoard = {
+  id: string;
+  title: string;
+  kind: "board";
+  nodes: BoardNode[];
+  edges: Edge[];
+  frames: BoardFrame[];
+};
+
+export type Diagram = Flowchart | StarChart | ConnectionsDiagram | SpatialBoard;
+export type PublishedConnections = {
+  kind: "publishedConnections";
+  title: string;
+  id: string;
+  entries: Array<{ id: string; kind: Kind; title: string }>;
+  edges?: Edge[];
+  customEdges?: CustomRelationEdge[];
+  pinned?: Record<string, { x: number; y: number }>;
+};
 export type Page = { id: string; title: string; layout: Layout };
 export type Report = {
   id: string; title: string; from: string; to: string; note: string; done: string[]; blocked: string[];
@@ -57,7 +170,7 @@ export type Kind = "page" | "report" | "diagram";
 export type Publication = { id: string; kind: Kind; title: string; publishedAt: string } & (
   | { kind: "page"; snapshot: Page }
   | { kind: "report"; snapshot: Report }
-  | { kind: "diagram"; snapshot: Flowchart | StarChart | { kind: "publishedConnections"; title: string; id: string; entries: Array<{ id: string; kind: Kind; title: string }>; edges?: Edge[] } }
+  | { kind: "diagram"; snapshot: Flowchart | StarChart | SpatialBoard | PublishedConnections }
 );
 export type MembershipRole = "editor" | "viewer";
 export type Members = { people: Array<{ username: string; role: MembershipRole }>; teams: Array<{ id: string; role: MembershipRole }> };
@@ -85,6 +198,8 @@ export function resourceKey(ref: Resource) {
 export function resourceUrl(ref: Resource) {
   if (ref.kind === "record") return `/projects/${ref.projectId}/workspace?view=databases&database=${ref.databaseId}&record=${ref.recordId}`;
   if (ref.kind === "task") return `/projects/${ref.projectId}/workspace?view=tasks&task=${ref.recordId}`;
+  if (ref.kind === "page") return `/projects/${ref.projectId}/workspace?view=pages&page=${ref.recordId}`;
+  if (ref.kind === "report") return `/projects/${ref.projectId}/workspace?view=reports&report=${ref.recordId}`;
   const directory = { project: "projects", gallery: "gallery", news: "news" }[ref.category as "project" | "gallery" | "news"];
   return directory ? `/${directory}/${ref.id}` : `/lore/${ref.category}/${ref.id}`;
 }

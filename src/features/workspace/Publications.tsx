@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Maximize2, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { isDesktopApp } from "@/services/desktop/runtime";
@@ -7,34 +8,133 @@ import { useWorkspaceUserId, workspaceQueryKey } from "./session";
 import type { Project } from "@/types";
 import { readPublications, readWorkspace } from "./api";
 import { collectionContext } from "./layoutContext";
-import { FlowEditor, GraphViewport, StarEditor } from "./Diagrams";
+import { StarChartCanvas } from "./canvas/StarChartCanvas";
+import { ObsidianGraphCanvas } from "./canvas/ObsidianGraphCanvas";
+import { FlowchartCanvas } from "./canvas/FlowchartCanvas";
+import { SpatialBoardCanvas } from "./canvas/SpatialBoardCanvas";
+import { DetailModal, type DetailModalTarget } from "./canvas/DetailModal";
 import { LayoutRenderer, surface } from "./LayoutRenderer";
 import { ReportView } from "./Reports";
-import type { Edge, Publication } from "./types";
-import { useState } from "react";
+import type { Publication, PublishedConnections } from "./types";
+
+function DiagramPublication({
+  diagram,
+  privatePreview,
+}: {
+  diagram: Extract<Publication, { kind: "diagram" }>["snapshot"];
+  privatePreview?: boolean;
+}) {
+  const [fullscreen, setFullscreen] = useState(false);
+  const [modalTarget, setModalTarget] = useState<DetailModalTarget | null>(null);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setFullscreen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [fullscreen]);
+
+  const canvas = (
+    <>
+      {diagram.kind === "star" && (
+        <StarChartCanvas
+          diagram={diagram}
+          onSelect={() => undefined}
+          onOpenModal={(selection) => setModalTarget({ kind: "star", diagram, selection })}
+        />
+      )}
+      {diagram.kind === "flow" && (
+        <FlowchartCanvas
+          diagram={diagram}
+          onSelectNode={() => undefined}
+          onSelectEdge={() => undefined}
+          onOpenModal={(node) => setModalTarget({ kind: "flow-node", node })}
+        />
+      )}
+      {diagram.kind === "board" && (
+        <SpatialBoardCanvas
+          diagram={diagram}
+          onSelectNode={() => undefined}
+          onSelectFrame={() => undefined}
+          onSelectEdge={() => undefined}
+          onOpenModal={(node) => setModalTarget({ kind: "board-node", node })}
+        />
+      )}
+      {diagram.kind === "publishedConnections" && (
+        <ObsidianGraphCanvas
+          published={diagram as PublishedConnections}
+          onSelect={() => undefined}
+          onOpenModal={(node) => setModalTarget({ kind: "graph-node", node })}
+        />
+      )}
+    </>
+  );
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-medium text-muted-foreground">
+          {diagram.title} · Interactive read-only canvas
+        </span>
+        <Button type="button" variant="outline" size="sm" onClick={() => setFullscreen(true)}>
+          <Maximize2 className="size-3.5" /> Fullscreen explorer
+        </Button>
+      </div>
+
+      {!fullscreen && (
+        <div className="h-[64dvh] min-h-[420px] overflow-hidden rounded-xl border border-slate-800 bg-[#090b12]">
+          {canvas}
+        </div>
+      )}
+
+      {fullscreen && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-[#090b12]">
+          <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-800 bg-slate-950/95 px-4 text-slate-100">
+            <span className="truncate text-sm font-semibold">{diagram.title}</span>
+            <button
+              type="button"
+              onClick={() => setFullscreen(false)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-700 px-3 text-xs font-medium text-slate-200 hover:bg-slate-800"
+            >
+              <X className="size-3.5" /> Exit fullscreen
+            </button>
+          </div>
+          <div className="min-h-0 flex-1">{canvas}</div>
+        </div>
+      )}
+
+      {diagram.kind === "publishedConnections" && !privatePreview && diagram.entries.length > 0 && (
+        <div className="flex flex-wrap gap-2 pt-1 text-xs">
+          {diagram.entries.map((entry) => (
+            <Link
+              key={entry.id}
+              to={`?publication=${entry.kind}:${entry.id}`}
+              className="rounded-full border border-border bg-background px-2.5 py-1 text-primary hover:underline"
+            >
+              {entry.title}
+            </Link>
+          ))}
+        </div>
+      )}
+
+      <DetailModal
+        target={modalTarget}
+        catalog={[]}
+        onNavigateStar={(selection) => {
+          if (diagram.kind === "star") setModalTarget({ kind: "star", diagram, selection });
+        }}
+        onClose={() => setModalTarget(null)}
+      />
+    </div>
+  );
+}
 
 export function PublicationView({ publication, project, privatePreview = false }: { publication: Publication; project?: Project; privatePreview?: boolean }) {
   if (publication.kind === "page") return <LayoutRenderer document={publication.snapshot.layout} context={project ? collectionContext(project) : undefined} />;
   if (publication.kind === "report") return <ReportView report={publication.snapshot} />;
-  const diagram = publication.snapshot;
-  if (diagram.kind === "flow") return <FlowEditor diagram={diagram} />;
-  if (diagram.kind === "star") return <StarEditor diagram={diagram} />;
-  return <PublishedConnections entries={diagram.entries} edges={diagram.edges ?? []} privatePreview={privatePreview} />;
+  return <DiagramPublication diagram={publication.snapshot} privatePreview={privatePreview} />;
 }
-function PublishedConnections({ entries, edges, privatePreview }: { edges: Edge[]; entries: Array<{ id: string; kind: string; title: string }>; privatePreview: boolean }) {
-  const [selected, setSelected] = useState("");
-  const [list, setList] = useState(false);
-  const center = { id: "root", label: "Project archive", x: 20, y: 25 };
-  const nodes = [center, ...entries.map((item, index) => ({ id: item.id, label: item.title, x: 190 + (index % 5) * 170, y: 110 + Math.floor(index / 5) * 100 }))];
-  return <div className="space-y-3">
-    <Button type="button" variant="outline" size="sm" onClick={() => setList(!list)}>{list ? "Show graph" : "Show linked pages"}</Button>
-    {!list && <GraphViewport nodes={nodes} edges={[...entries.map((item) => ({ id: "root:" + item.id, from: "root", to: item.id, label: "" })), ...edges]} selected={selected} onSelect={setSelected} />}
-    <div className="flex flex-wrap gap-3">{entries.filter((item) => list || item.id === selected).map((item) =>
-      privatePreview ? <span className="break-words" key={item.id}>{item.title}</span>
-        : <Link className="break-words text-primary underline" to={`?publication=${item.kind}:${item.id}`} key={item.id}>{item.title}</Link>
-    )}</div>
-  </div>;
-}
+
 export function ProjectPublications({ project }: { project: Project }) {
   const [params] = useSearchParams();
   const userId = useWorkspaceUserId();
