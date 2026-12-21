@@ -1,5 +1,5 @@
+import { memo, type PointerEvent } from "react";
 import { Cloud, FileText, Flag, Link2, MapPin, Sparkles, User, Wrench, BookOpen, BarChart3, CheckSquare, Database } from "lucide-react";
-import type { PointerEvent } from "react";
 import type { CatalogItem, ExternalLink } from "../types";
 import { categoryMeta } from "./palette";
 
@@ -19,7 +19,7 @@ function CategoryIcon({ category }: { category?: string }) {
   }
 }
 
-export function EntityCard({
+export const EntityCard = memo(function EntityCard({
   title,
   summary,
   category,
@@ -175,7 +175,7 @@ export function EntityCard({
       )}
     </div>
   );
-}
+});
 
 export function catalogPreviewProps(item?: CatalogItem) {
   if (!item) return {};

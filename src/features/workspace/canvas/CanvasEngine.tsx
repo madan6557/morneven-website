@@ -76,6 +76,24 @@ export const CanvasEngine = forwardRef<CanvasEngineHandle, {
   const dragRef = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null);
   const lastFitKey = useRef("");
   const lastCursorSent = useRef(0);
+  const pendingTfRef = useRef<CanvasTransform | null>(null);
+  const rafRef = useRef<number | null>(null);
+
+  const scheduleTf = useCallback((next: CanvasTransform) => {
+    pendingTfRef.current = next;
+    if (rafRef.current !== null) return;
+    rafRef.current = window.requestAnimationFrame(() => {
+      rafRef.current = null;
+      if (pendingTfRef.current) {
+        setTf(pendingTfRef.current);
+        pendingTfRef.current = null;
+      }
+    });
+  }, []);
+
+  useEffect(() => () => {
+    if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current);
+  }, []);
 
   const clampZoom = (z: number) => Math.max(0.15, Math.min(2.2, z));
 
@@ -150,13 +168,12 @@ export const CanvasEngine = forwardRef<CanvasEngineHandle, {
     const host = hostRef.current;
     const sx = screenX ?? (host ? host.clientWidth / 2 : 0);
     const sy = screenY ?? (host ? host.clientHeight / 2 : 0);
-    setTf((prev) => {
-      const z = clampZoom(nextZoom);
-      return {
-        x: sx - ((sx - prev.x) * z) / prev.zoom,
-        y: sy - ((sy - prev.y) * z) / prev.zoom,
-        zoom: z,
-      };
+    const prev = pendingTfRef.current ?? tf;
+    const z = clampZoom(nextZoom);
+    scheduleTf({
+      x: sx - ((sx - prev.x) * z) / prev.zoom,
+      y: sy - ((sy - prev.y) * z) / prev.zoom,
+      zoom: z,
     });
   }
 
@@ -191,7 +208,8 @@ export const CanvasEngine = forwardRef<CanvasEngineHandle, {
     const dx = e.clientX - drag.startX;
     const dy = e.clientY - drag.startY;
     if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
-    setTf((prev) => ({ ...prev, x: drag.originX + dx, y: drag.originY + dy }));
+    const base = pendingTfRef.current ?? tf;
+    scheduleTf({ ...base, x: drag.originX + dx, y: drag.originY + dy });
   }
 
   function onPointerUp(e: PointerEvent<HTMLDivElement>) {

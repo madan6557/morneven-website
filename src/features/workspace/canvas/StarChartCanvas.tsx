@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { memo, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ExternalLink, Film, Plus, Search, Sparkles } from "lucide-react";
 import { STAR_STATUS_META } from "./palette";
 import { CanvasEngine, type CanvasEngineHandle, type PeerCursor } from "./CanvasEngine";
@@ -6,7 +6,7 @@ import { uid, type Sequence, type Shot, type StarChart, type StarStage, type Sta
 
 const FILTER_ORDER: Status[] = ["done", "finalizing", "review", "in_progress", "blocked", "todo"];
 
-function RadialRing({ percent, color, size = 32, stroke = 3 }: { percent: number; color: string; size?: number; stroke?: number }) {
+const RadialRing = memo(function RadialRing({ percent, color, size = 32, stroke = 3 }: { percent: number; color: string; size?: number; stroke?: number }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const clamped = Math.max(0, Math.min(100, percent));
@@ -28,7 +28,7 @@ function RadialRing({ percent, color, size = 32, stroke = 3 }: { percent: number
       />
     </svg>
   );
-}
+});
 
 export type StarSelection =
   | { type: "stage"; stage: StarStage }

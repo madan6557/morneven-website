@@ -101,7 +101,7 @@ describe("Unified Canvas Studio rendering", () => {
     },
   ];
 
-  it("renders all 4 diagram kinds and opens the inspector on click", () => {
+  it("renders all 4 diagram kinds and opens the inspector on click", async () => {
     const star = makeStarterDiagram("star");
     const conn = makeStarterDiagram("connections");
     const flow = makeStarterDiagram("flow");
@@ -120,12 +120,12 @@ describe("Unified Canvas Studio rendering", () => {
         <Diagrams data={data} catalog={catalog} activeId={star.id} onChange={() => undefined} hideChrome />
       </MemoryRouter>,
     );
-    expect(screen.getByText("Active Stage")).toBeInTheDocument();
+    expect(await screen.findByText("Active Stage")).toBeInTheDocument();
     expect(screen.getByText("SQ01 Opening")).toBeInTheDocument();
 
     // Open inspector by clicking sequence
     fireEvent.click(screen.getByText("SQ01 Opening"));
-    expect(screen.getByLabelText("Detail inspector")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Detail inspector")).toBeInTheDocument();
 
     // Switch to Obsidian Graph
     rerender(
@@ -133,7 +133,7 @@ describe("Unified Canvas Studio rendering", () => {
         <Diagrams data={data} catalog={catalog} activeId={conn.id} onChange={() => undefined} hideChrome />
       </MemoryRouter>,
     );
-    expect(screen.getByLabelText("Obsidian connection graph")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Obsidian connection graph")).toBeInTheDocument();
     expect(screen.getByText("Aria Vanguard")).toBeInTheDocument();
 
     // Switch to Flowchart
@@ -142,7 +142,7 @@ describe("Unified Canvas Studio rendering", () => {
         <Diagrams data={data} catalog={catalog} activeId={flow.id} onChange={() => undefined} hideChrome />
       </MemoryRouter>,
     );
-    expect(screen.getByText("Production Step")).toBeInTheDocument();
+    expect(await screen.findByText("Production Step")).toBeInTheDocument();
 
     // Switch to Spatial Board
     rerender(
@@ -150,7 +150,7 @@ describe("Unified Canvas Studio rendering", () => {
         <Diagrams data={data} catalog={catalog} activeId={board.id} onChange={() => undefined} hideChrome />
       </MemoryRouter>,
     );
-    expect(screen.getByText("Core Concept Group")).toBeInTheDocument();
+    expect(await screen.findByText("Core Concept Group")).toBeInTheDocument();
     expect(screen.getByText("World Premise")).toBeInTheDocument();
   });
 });

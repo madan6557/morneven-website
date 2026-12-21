@@ -1,5 +1,5 @@
 import { ContentAuthorshipPanel, useContentAuthorship } from "@/components/ContentAuthorship";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -33,19 +33,20 @@ import {
 } from "@/features/workspace/api";
 import { toast } from "@/components/ui/sonner";
 import { ActionPicker } from "@/features/workspace/EditorControls";
-import { Databases } from "@/features/workspace/Databases";
 import { DiagramIcon, Diagrams, makeStarterDiagram } from "@/features/workspace/Diagrams";
-import { LayoutEditor } from "@/features/workspace/LayoutEditor";
 import { LayoutRenderer, input, label, surface } from "@/features/workspace/LayoutRenderer";
-import { PublicationView } from "@/features/workspace/Publications";
-import { Reports } from "@/features/workspace/Reports";
-import { Tasks } from "@/features/workspace/Tasks";
 import { mergeWorkspaceData } from "@/features/workspace/merge";
 import { useWorkspaceCollaboration } from "@/features/workspace/canvas/useWorkspaceCollaboration";
 import { useWorkspaceUserId, workspaceQueryKey } from "@/features/workspace/session";
-import { WorkspaceMembers } from "@/features/workspace/WorkspaceMembers";
 import { blankLayout, progress, uid, type Data, type Diagram, type Kind, type Publication, type WorkspaceResponse } from "@/features/workspace/types";
 import "@/features/workspace/layout.css";
+
+const Databases = lazy(() => import("@/features/workspace/Databases").then((m) => ({ default: m.Databases })));
+const LayoutEditor = lazy(() => import("@/features/workspace/LayoutEditor").then((m) => ({ default: m.LayoutEditor })));
+const PublicationView = lazy(() => import("@/features/workspace/Publications").then((m) => ({ default: m.PublicationView })));
+const Reports = lazy(() => import("@/features/workspace/Reports").then((m) => ({ default: m.Reports })));
+const Tasks = lazy(() => import("@/features/workspace/Tasks").then((m) => ({ default: m.Tasks })));
+const WorkspaceMembers = lazy(() => import("@/features/workspace/WorkspaceMembers").then((m) => ({ default: m.WorkspaceMembers })));
 
 const views = [
   { key: "diagrams", title: "Canvas", icon: LayoutGrid },
@@ -531,7 +532,8 @@ function WorkspacePage({ id, userId }: { id: string; userId: string }) {
           {workspace && data && selected !== "diagrams" && (
             <div className="ws-studio-scroll h-full overflow-y-auto bg-background text-foreground">
               <div className="mx-auto max-w-6xl p-4 sm:p-6">
-                <fieldset disabled={busy} className="min-w-0">
+                <Suspense fallback={<ContentState kind="loading" title="Loading module" />}>
+                  <fieldset disabled={busy} className="min-w-0">
                   {selected === "tasks" && <Tasks key={params.get("task") ?? "list"} items={data.tasks} people={catalog.assignees} focusId={params.get("task") ?? undefined} onChange={writable ? (tasks) => edit({ tasks }) : undefined} />}
                   {selected === "pages" && <Pages projectId={id} data={data} key={params.get("page") ?? "pages"} initialId={params.get("page") ?? undefined} writable={writable} onChange={(pages) => edit({ pages })} action={(page) => publicationAction("page", page.id)} />}
                   {selected === "databases" && <Databases key={params.get("database") + ":" + params.get("record")} data={data.databases} tasks={data.tasks}
@@ -612,6 +614,7 @@ function WorkspacePage({ id, userId }: { id: string; userId: string }) {
                     </section>
                   )}
                 </fieldset>
+                </Suspense>
               </div>
             </div>
           )}
@@ -623,7 +626,9 @@ function WorkspacePage({ id, userId }: { id: string; userId: string }) {
         {preview && (
           <DialogContent className="max-h-[90dvh] max-w-6xl overflow-y-auto">
             <DialogHeader><DialogTitle>{preview.publication.title}</DialogTitle><DialogDescription>Guest preview</DialogDescription></DialogHeader>
-            <PublicationView publication={preview.publication} privatePreview />
+            <Suspense fallback={<ContentState kind="loading" title="Loading preview" />}>
+              <PublicationView publication={preview.publication} privatePreview />
+            </Suspense>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <DialogFooter>
               <Button variant="outline" type="button" disabled={busy} onClick={() => setPreview(null)}>Cancel</Button>

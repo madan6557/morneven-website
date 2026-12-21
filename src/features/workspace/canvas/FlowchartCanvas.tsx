@@ -282,7 +282,7 @@ export function FlowchartCanvas({
         })}
       </CanvasEngine>
 
-      {useNodeDragBridge(dragRef, canvasRef, snapVal, setDragPos, (id, x, y) => {
+      {useNodeDragBridge(dragRef, canvasRef, snap, setDragPos, (id, x, y) => {
         if (!onChange) return;
         onChange({ ...diagram, nodes: diagram.nodes.map((n) => (n.id === id ? { ...n, x, y } : n)) });
       })}
@@ -293,11 +293,16 @@ export function FlowchartCanvas({
 function useNodeDragBridge(
   dragRef: React.MutableRefObject<{ id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean } | null>,
   canvasRef: React.RefObject<CanvasEngineHandle | null>,
-  snapVal: (v: number) => number,
+  snap: boolean,
   setDragPos: (pos: { id: string; x: number; y: number } | null) => void,
   commit: (id: string, x: number, y: number) => void,
 ) {
+  const latestRef = useRef({ snap, setDragPos, commit });
+  latestRef.current = { snap, setDragPos, commit };
   useEffect(() => {
+    let raf: number | null = null;
+    let pending: { id: string; x: number; y: number } | null = null;
+    const snapCoord = (v: number) => (latestRef.current.snap ? Math.round(v / 20) * 20 : Math.round(v));
     const onMove = (e: PointerEvent) => {
       const d = dragRef.current;
       if (!d) return;
@@ -305,24 +310,38 @@ function useNodeDragBridge(
       const dx = (e.clientX - d.sx) / zoom;
       const dy = (e.clientY - d.sy) / zoom;
       if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
-      setDragPos({ id: d.id, x: snapVal(d.ox + dx), y: snapVal(d.oy + dy) });
+      pending = { id: d.id, x: snapCoord(d.ox + dx), y: snapCoord(d.oy + dy) };
+      if (raf !== null) return;
+      raf = window.requestAnimationFrame(() => {
+        raf = null;
+        if (pending) {
+          latestRef.current.setDragPos(pending);
+          pending = null;
+        }
+      });
     };
     const onUp = (e: PointerEvent) => {
+      if (raf !== null) {
+        window.cancelAnimationFrame(raf);
+        raf = null;
+        pending = null;
+      }
       const d = dragRef.current;
       if (!d) return;
       dragRef.current = null;
       if (d.moved) {
         const zoom = canvasRef.current?.getTransform().zoom ?? 1;
-        commit(d.id, snapVal(d.ox + (e.clientX - d.sx) / zoom), snapVal(d.oy + (e.clientY - d.sy) / zoom));
+        latestRef.current.commit(d.id, snapCoord(d.ox + (e.clientX - d.sx) / zoom), snapCoord(d.oy + (e.clientY - d.sy) / zoom));
       }
-      setDragPos(null);
+      latestRef.current.setDragPos(null);
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     return () => {
+      if (raf !== null) window.cancelAnimationFrame(raf);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
     };
-  }, [canvasRef, commit, dragRef, setDragPos, snapVal]);
+  }, [canvasRef, dragRef]);
   return null;
 }

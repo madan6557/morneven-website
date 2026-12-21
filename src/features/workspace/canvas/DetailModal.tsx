@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronRight, ExternalLink as ExternalLinkIcon, Film, Image as ImageIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -114,10 +114,14 @@ export function DetailModal({
   onClose: () => void;
 }) {
   const [mediaTab, setMediaTab] = useState<"media" | "ref">("media");
+  const catalogMap = useMemo(
+    () => new Map(catalog.map((c) => [resourceKey(c.reference), c])),
+    [catalog],
+  );
   if (!target) return null;
 
   const lookup = (ref?: { kind: string }) =>
-    ref ? catalog.find((c) => resourceKey(c.reference) === resourceKey(ref as CatalogItem["reference"])) : undefined;
+    ref ? catalogMap.get(resourceKey(ref as CatalogItem["reference"])) : undefined;
 
   return (
     <Dialog open={Boolean(target)} onOpenChange={(open) => { if (!open) onClose(); }}>

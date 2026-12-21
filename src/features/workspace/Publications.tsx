@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Maximize2, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -8,14 +8,16 @@ import { useWorkspaceUserId, workspaceQueryKey } from "./session";
 import type { Project } from "@/types";
 import { readPublications, readWorkspace } from "./api";
 import { collectionContext } from "./layoutContext";
-import { StarChartCanvas } from "./canvas/StarChartCanvas";
-import { ObsidianGraphCanvas } from "./canvas/ObsidianGraphCanvas";
-import { FlowchartCanvas } from "./canvas/FlowchartCanvas";
-import { SpatialBoardCanvas } from "./canvas/SpatialBoardCanvas";
-import { DetailModal, type DetailModalTarget } from "./canvas/DetailModal";
+import type { DetailModalTarget } from "./canvas/DetailModal";
 import { LayoutRenderer, surface } from "./LayoutRenderer";
 import { ReportView } from "./Reports";
 import type { Publication, PublishedConnections } from "./types";
+
+const StarChartCanvas = lazy(() => import("./canvas/StarChartCanvas").then((m) => ({ default: m.StarChartCanvas })));
+const ObsidianGraphCanvas = lazy(() => import("./canvas/ObsidianGraphCanvas").then((m) => ({ default: m.ObsidianGraphCanvas })));
+const FlowchartCanvas = lazy(() => import("./canvas/FlowchartCanvas").then((m) => ({ default: m.FlowchartCanvas })));
+const SpatialBoardCanvas = lazy(() => import("./canvas/SpatialBoardCanvas").then((m) => ({ default: m.SpatialBoardCanvas })));
+const DetailModal = lazy(() => import("./canvas/DetailModal").then((m) => ({ default: m.DetailModal })));
 
 function DiagramPublication({
   diagram,
@@ -35,7 +37,7 @@ function DiagramPublication({
   }, [fullscreen]);
 
   const canvas = (
-    <>
+    <Suspense fallback={<div className="flex h-full w-full items-center justify-center bg-[#090b12] text-xs text-slate-400">Loading diagram...</div>}>
       {diagram.kind === "star" && (
         <StarChartCanvas
           diagram={diagram}
@@ -67,7 +69,7 @@ function DiagramPublication({
           onOpenModal={(node) => setModalTarget({ kind: "graph-node", node })}
         />
       )}
-    </>
+    </Suspense>
   );
 
   return (
@@ -117,14 +119,18 @@ function DiagramPublication({
         </div>
       )}
 
-      <DetailModal
-        target={modalTarget}
-        catalog={[]}
-        onNavigateStar={(selection) => {
-          if (diagram.kind === "star") setModalTarget({ kind: "star", diagram, selection });
-        }}
-        onClose={() => setModalTarget(null)}
-      />
+      {modalTarget && (
+        <Suspense fallback={null}>
+          <DetailModal
+            target={modalTarget}
+            catalog={[]}
+            onNavigateStar={(selection) => {
+              if (diagram.kind === "star") setModalTarget({ kind: "star", diagram, selection });
+            }}
+            onClose={() => setModalTarget(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

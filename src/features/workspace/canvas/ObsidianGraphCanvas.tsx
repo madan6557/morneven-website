@@ -180,6 +180,18 @@ export function ObsidianGraphCanvas({
     () => rawGraph.edges.filter((e) => visibleSet.has(e.from) && visibleSet.has(e.to)),
     [rawGraph.edges, visibleSet],
   );
+  const nodeById = useMemo(
+    () => new Map(visibleNodes.map((n) => [n.id, n])),
+    [visibleNodes],
+  );
+  const degreeMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const e of visibleEdges) {
+      map.set(e.from, (map.get(e.from) ?? 0) + 1);
+      map.set(e.to, (map.get(e.to) ?? 0) + 1);
+    }
+    return map;
+  }, [visibleEdges]);
 
   // Lightweight deterministic force layout
   useEffect(() => {
@@ -238,6 +250,7 @@ export function ObsidianGraphCanvas({
         b.vy -= fy;
       }
       const next: Record<string, { x: number; y: number }> = {};
+      let maxStepMove = 0;
       for (const n of list) {
         const p = pos[n.id];
         if (!p) continue;
@@ -246,12 +259,20 @@ export function ObsidianGraphCanvas({
         } else {
           p.vx *= 0.82;
           p.vy *= 0.82;
-          p.x += Math.max(-18, Math.min(18, p.vx));
-          p.y += Math.max(-18, Math.min(18, p.vy));
+          const mx = Math.max(-18, Math.min(18, p.vx));
+          const my = Math.max(-18, Math.min(18, p.vy));
+          const move = Math.hypot(mx, my);
+          if (move > maxStepMove) maxStepMove = move;
+          p.x += mx;
+          p.y += my;
           next[n.id] = { x: Math.round(p.x), y: Math.round(p.y) };
         }
       }
       setPositions(next);
+      if (step > 10 && maxStepMove < 0.25) {
+        setPhysicsActive(false);
+        return;
+      }
       raf = window.requestAnimationFrame(tick);
     };
     raf = window.requestAnimationFrame(tick);
@@ -380,8 +401,8 @@ export function ObsidianGraphCanvas({
           svgLayer={
             <svg className="pointer-events-none absolute left-0 top-0 overflow-visible" width="1" height="1" aria-hidden="true">
               {visibleEdges.map((edge) => {
-                const aNode = visibleNodes.find((n) => n.id === edge.from);
-                const bNode = visibleNodes.find((n) => n.id === edge.to);
+                const aNode = nodeById.get(edge.from);
+                const bNode = nodeById.get(edge.to);
                 if (!aNode || !bNode) return null;
                 const a = coords(aNode);
                 const b = coords(bNode);
@@ -435,7 +456,7 @@ export function ObsidianGraphCanvas({
             const isDimmed = Boolean(neighbors && !neighbors.has(node.id));
             const isSelected = selectedId === node.id || linkFrom === node.id;
             const isPinned = Boolean(diagram?.pinned?.[node.id]);
-            const deg = visibleEdges.filter((e) => e.from === node.id || e.to === node.id).length;
+            const deg = degreeMap.get(node.id) ?? 0;
             const radius = Math.min(20, Math.max(9, 8 + deg * 1.6));
             return (
               <div

@@ -42,52 +42,90 @@ export function SpatialBoardCanvas({
   const dragRef = useRef<{ kind: "node" | "frame" | "resize-node" | "resize-frame"; id: string; sx: number; sy: number; ox: number; oy: number; ow: number; oh: number; moved: boolean } | null>(null);
 
   const catalogMap = useMemo(() => new Map(catalog.map((c) => [resourceKey(c.reference), c])), [catalog]);
-  const snapVal = (v: number) => (snap ? Math.round(v / 20) * 20 : Math.round(v));
+  const snapRef = useRef(snap);
+  snapRef.current = snap;
+  const diagramRef = useRef(diagram);
+  diagramRef.current = diagram;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const connectingRef = useRef(connectingFrom);
+  connectingRef.current = connectingFrom;
+  const activeDragRef = useRef(activeDrag);
+  activeDragRef.current = activeDrag;
+  const pendingRafRef = useRef<number | null>(null);
+  const pendingActionRef = useRef<(() => void) | null>(null);
+
+  const scheduleFrame = (fn: () => void) => {
+    pendingActionRef.current = fn;
+    if (pendingRafRef.current !== null) return;
+    pendingRafRef.current = window.requestAnimationFrame(() => {
+      pendingRafRef.current = null;
+      const run = pendingActionRef.current;
+      pendingActionRef.current = null;
+      run?.();
+    });
+  };
 
   useEffect(() => {
+    const snapVal = (v: number) => (snapRef.current ? Math.round(v / 20) * 20 : Math.round(v));
     const onMove = (e: PointerEvent) => {
       const d = dragRef.current;
       if (!d) {
-        if (connectingFrom && canvasRef.current) setWireTo(canvasRef.current.screenToWorld(e.clientX, e.clientY));
+        if (connectingRef.current && canvasRef.current) {
+          const cx = e.clientX;
+          const cy = e.clientY;
+          scheduleFrame(() => {
+            if (canvasRef.current) setWireTo(canvasRef.current.screenToWorld(cx, cy));
+          });
+        }
         return;
       }
       const zoom = canvasRef.current?.getTransform().zoom ?? 1;
       const dx = (e.clientX - d.sx) / zoom;
       const dy = (e.clientY - d.sy) / zoom;
       if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
-      if (d.kind === "resize-node" || d.kind === "resize-frame") {
-        setActiveDrag({
-          kind: d.kind,
-          id: d.id,
-          x: d.ox,
-          y: d.oy,
-          w: Math.max(d.kind === "resize-frame" ? 220 : 180, snapVal(d.ow + dx)),
-          h: Math.max(d.kind === "resize-frame" ? 160 : 96, snapVal(d.oh + dy)),
-        });
-      } else {
-        setActiveDrag({ kind: d.kind, id: d.id, x: snapVal(d.ox + dx), y: snapVal(d.oy + dy), w: d.ow, h: d.oh });
-      }
+      const nextDrag = d.kind === "resize-node" || d.kind === "resize-frame"
+        ? {
+            kind: d.kind,
+            id: d.id,
+            x: d.ox,
+            y: d.oy,
+            w: Math.max(d.kind === "resize-frame" ? 220 : 180, snapVal(d.ow + dx)),
+            h: Math.max(d.kind === "resize-frame" ? 160 : 96, snapVal(d.oh + dy)),
+          }
+        : { kind: d.kind, id: d.id, x: snapVal(d.ox + dx), y: snapVal(d.oy + dy), w: d.ow, h: d.oh };
+      activeDragRef.current = nextDrag;
+      scheduleFrame(() => setActiveDrag(nextDrag));
     };
     const onUp = () => {
+      if (pendingRafRef.current !== null) {
+        window.cancelAnimationFrame(pendingRafRef.current);
+        pendingRafRef.current = null;
+        pendingActionRef.current = null;
+      }
       const d = dragRef.current;
       if (d) {
         dragRef.current = null;
-        if (d.moved && onChange && activeDrag) {
+        const latest = activeDragRef.current;
+        const curDiagram = diagramRef.current;
+        const commit = onChangeRef.current;
+        if (d.moved && commit && latest) {
           if (d.kind === "node" || d.kind === "resize-node") {
-            onChange({
-              ...diagram,
-              nodes: diagram.nodes.map((n) => (n.id === d.id ? { ...n, x: activeDrag.x, y: activeDrag.y, width: activeDrag.w, height: activeDrag.h } : n)),
+            commit({
+              ...curDiagram,
+              nodes: curDiagram.nodes.map((n) => (n.id === d.id ? { ...n, x: latest.x, y: latest.y, width: latest.w, height: latest.h } : n)),
             });
           } else {
-            onChange({
-              ...diagram,
-              frames: diagram.frames.map((f) => (f.id === d.id ? { ...f, x: activeDrag.x, y: activeDrag.y, width: activeDrag.w, height: activeDrag.h } : f)),
+            commit({
+              ...curDiagram,
+              frames: curDiagram.frames.map((f) => (f.id === d.id ? { ...f, x: latest.x, y: latest.y, width: latest.w, height: latest.h } : f)),
             });
           }
         }
+        activeDragRef.current = null;
         setActiveDrag(null);
       }
-      if (connectingFrom) {
+      if (connectingRef.current) {
         setConnectingFrom(null);
         setWireTo(null);
       }
@@ -95,10 +133,11 @@ export function SpatialBoardCanvas({
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     return () => {
+      if (pendingRafRef.current !== null) window.cancelAnimationFrame(pendingRafRef.current);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
     };
-  });
+  }, []);
 
   const nodes = useMemo(() => diagram.nodes.map((n) => (
     activeDrag && (activeDrag.kind === "node" || activeDrag.kind === "resize-node") && activeDrag.id === n.id

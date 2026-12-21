@@ -1,13 +1,25 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Frame, Network, Plus, Star, Trash2, Workflow } from "lucide-react";
 import { useReducedMotion } from "framer-motion";
-import { StarChartCanvas, type StarSelection } from "./canvas/StarChartCanvas";
-import { ObsidianGraphCanvas } from "./canvas/ObsidianGraphCanvas";
-import { FlowchartCanvas } from "./canvas/FlowchartCanvas";
-import { SpatialBoardCanvas } from "./canvas/SpatialBoardCanvas";
-import { DetailInspector, type InspectorTarget } from "./canvas/DetailInspector";
-import { DetailModal, type DetailModalTarget } from "./canvas/DetailModal";
+import type { StarSelection } from "./canvas/StarChartCanvas";
+import type { InspectorTarget } from "./canvas/DetailInspector";
+import type { DetailModalTarget } from "./canvas/DetailModal";
 import type { PeerCursor } from "./canvas/CanvasEngine";
+
+const StarChartCanvas = lazy(() => import("./canvas/StarChartCanvas").then((m) => ({ default: m.StarChartCanvas })));
+const ObsidianGraphCanvas = lazy(() => import("./canvas/ObsidianGraphCanvas").then((m) => ({ default: m.ObsidianGraphCanvas })));
+const FlowchartCanvas = lazy(() => import("./canvas/FlowchartCanvas").then((m) => ({ default: m.FlowchartCanvas })));
+const SpatialBoardCanvas = lazy(() => import("./canvas/SpatialBoardCanvas").then((m) => ({ default: m.SpatialBoardCanvas })));
+const DetailInspector = lazy(() => import("./canvas/DetailInspector").then((m) => ({ default: m.DetailInspector })));
+const DetailModal = lazy(() => import("./canvas/DetailModal").then((m) => ({ default: m.DetailModal })));
+
+function CanvasLoading({ label = "Loading canvas..." }: { label?: string }) {
+  return (
+    <div className="ws-canvas-grid flex h-full w-full items-center justify-center text-xs text-slate-400">
+      {label}
+    </div>
+  );
+}
 import {
   uid,
   type CatalogItem,
@@ -100,15 +112,17 @@ export function FlowEditor({ diagram, catalog = [], onChange }: { diagram: Flowc
   const [modalTarget, setModalTarget] = useState<DetailModalTarget | null>(null);
   return (
     <div className="h-[68dvh] min-h-[420px] overflow-hidden rounded-xl border border-slate-800">
-      <FlowchartCanvas
-        diagram={diagram}
-        catalog={catalog}
-        onSelectNode={() => undefined}
-        onSelectEdge={() => undefined}
-        onOpenModal={(node) => setModalTarget({ kind: "flow-node", node })}
-        onChange={onChange}
-      />
-      <DetailModal target={modalTarget} catalog={catalog} onClose={() => setModalTarget(null)} />
+      <Suspense fallback={<CanvasLoading />}>
+        <FlowchartCanvas
+          diagram={diagram}
+          catalog={catalog}
+          onSelectNode={() => undefined}
+          onSelectEdge={() => undefined}
+          onOpenModal={(node) => setModalTarget({ kind: "flow-node", node })}
+          onChange={onChange}
+        />
+        {modalTarget && <DetailModal target={modalTarget} catalog={catalog} onClose={() => setModalTarget(null)} />}
+      </Suspense>
     </div>
   );
 }
@@ -117,18 +131,22 @@ export function StarEditor({ diagram, onChange }: { diagram: StarChart; tasks?: 
   const [modalTarget, setModalTarget] = useState<DetailModalTarget | null>(null);
   return (
     <div className="h-[68dvh] min-h-[420px] overflow-hidden rounded-xl border border-slate-800">
-      <StarChartCanvas
-        diagram={diagram}
-        onSelect={() => undefined}
-        onOpenModal={(selection) => setModalTarget({ kind: "star", diagram, selection })}
-        onChange={onChange}
-      />
-      <DetailModal
-        target={modalTarget}
-        catalog={[]}
-        onNavigateStar={(selection) => setModalTarget({ kind: "star", diagram, selection })}
-        onClose={() => setModalTarget(null)}
-      />
+      <Suspense fallback={<CanvasLoading />}>
+        <StarChartCanvas
+          diagram={diagram}
+          onSelect={() => undefined}
+          onOpenModal={(selection) => setModalTarget({ kind: "star", diagram, selection })}
+          onChange={onChange}
+        />
+        {modalTarget && (
+          <DetailModal
+            target={modalTarget}
+            catalog={[]}
+            onNavigateStar={(selection) => setModalTarget({ kind: "star", diagram, selection })}
+            onClose={() => setModalTarget(null)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }
@@ -137,16 +155,18 @@ export function BoardEditor({ diagram, catalog = [], onChange }: { diagram: Spat
   const [modalTarget, setModalTarget] = useState<DetailModalTarget | null>(null);
   return (
     <div className="h-[68dvh] min-h-[420px] overflow-hidden rounded-xl border border-slate-800">
-      <SpatialBoardCanvas
-        diagram={diagram}
-        catalog={catalog}
-        onSelectNode={() => undefined}
-        onSelectFrame={() => undefined}
-        onSelectEdge={() => undefined}
-        onOpenModal={(node) => setModalTarget({ kind: "board-node", node })}
-        onChange={onChange}
-      />
-      <DetailModal target={modalTarget} catalog={catalog} onClose={() => setModalTarget(null)} />
+      <Suspense fallback={<CanvasLoading />}>
+        <SpatialBoardCanvas
+          diagram={diagram}
+          catalog={catalog}
+          onSelectNode={() => undefined}
+          onSelectFrame={() => undefined}
+          onSelectEdge={() => undefined}
+          onOpenModal={(node) => setModalTarget({ kind: "board-node", node })}
+          onChange={onChange}
+        />
+        {modalTarget && <DetailModal target={modalTarget} catalog={catalog} onClose={() => setModalTarget(null)} />}
+      </Suspense>
     </div>
   );
 }
@@ -351,104 +371,112 @@ export function Diagrams({
 
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         <div className="min-w-0 flex-1">
-          {diagram.kind === "star" && (
-            <StarChartCanvas
-              diagram={diagram}
-              selectedId={selectedId}
-              peers={peers}
-              motionPaused={effectivePaused}
-              onToggleMotion={onToggleMotion}
-              onCursorMove={onCursorMove}
-              onSelect={(sel: StarSelection | null) =>
-                updateSelected(
-                  sel ? { kind: "star", selection: sel } : null,
-                  sel ? (sel.type === "shot" ? sel.shot.id : sel.type === "sequence" ? sel.sequence.id : sel.stage.id) : undefined,
-                )
-              }
-              onOpenModal={(sel) => setModalTarget({ kind: "star", diagram, selection: sel })}
-              onChange={writable ? replaceDiagram : undefined}
-            />
-          )}
+          <Suspense fallback={<CanvasLoading />}>
+            {diagram.kind === "star" && (
+              <StarChartCanvas
+                diagram={diagram}
+                selectedId={selectedId}
+                peers={peers}
+                motionPaused={effectivePaused}
+                onToggleMotion={onToggleMotion}
+                onCursorMove={onCursorMove}
+                onSelect={(sel: StarSelection | null) =>
+                  updateSelected(
+                    sel ? { kind: "star", selection: sel } : null,
+                    sel ? (sel.type === "shot" ? sel.shot.id : sel.type === "sequence" ? sel.sequence.id : sel.stage.id) : undefined,
+                  )
+                }
+                onOpenModal={(sel) => setModalTarget({ kind: "star", diagram, selection: sel })}
+                onChange={writable ? replaceDiagram : undefined}
+              />
+            )}
 
-          {diagram.kind === "connections" && (
-            <ObsidianGraphCanvas
-              diagram={diagram}
-              data={data}
-              catalog={catalog}
-              selectedId={selectedId}
-              peers={peers}
-              motionPaused={effectivePaused}
-              onToggleMotion={onToggleMotion}
-              onCursorMove={onCursorMove}
-              onSelect={(node) => updateSelected(node ? { kind: "graph-node", node } : null, node?.id)}
-              onOpenModal={(node) => setModalTarget({ kind: "graph-node", node })}
-              onChange={writable ? replaceDiagram : undefined}
-            />
-          )}
+            {diagram.kind === "connections" && (
+              <ObsidianGraphCanvas
+                diagram={diagram}
+                data={data}
+                catalog={catalog}
+                selectedId={selectedId}
+                peers={peers}
+                motionPaused={effectivePaused}
+                onToggleMotion={onToggleMotion}
+                onCursorMove={onCursorMove}
+                onSelect={(node) => updateSelected(node ? { kind: "graph-node", node } : null, node?.id)}
+                onOpenModal={(node) => setModalTarget({ kind: "graph-node", node })}
+                onChange={writable ? replaceDiagram : undefined}
+              />
+            )}
 
-          {diagram.kind === "flow" && (
-            <FlowchartCanvas
-              diagram={diagram}
-              catalog={catalog}
-              selectedId={selectedId}
-              selectedEdgeId={selectedEdgeId}
-              peers={peers}
-              motionPaused={effectivePaused}
-              onToggleMotion={onToggleMotion}
-              onCursorMove={onCursorMove}
-              onSelectNode={(node) => updateSelected(node ? { kind: "flow-node", node } : null, node?.id)}
-              onSelectEdge={(edge) => updateSelected(edge ? { kind: "flow-edge", edge } : null, edge?.id)}
-              onOpenModal={(node) => setModalTarget({ kind: "flow-node", node })}
-              onChange={writable ? replaceDiagram : undefined}
-            />
-          )}
+            {diagram.kind === "flow" && (
+              <FlowchartCanvas
+                diagram={diagram}
+                catalog={catalog}
+                selectedId={selectedId}
+                selectedEdgeId={selectedEdgeId}
+                peers={peers}
+                motionPaused={effectivePaused}
+                onToggleMotion={onToggleMotion}
+                onCursorMove={onCursorMove}
+                onSelectNode={(node) => updateSelected(node ? { kind: "flow-node", node } : null, node?.id)}
+                onSelectEdge={(edge) => updateSelected(edge ? { kind: "flow-edge", edge } : null, edge?.id)}
+                onOpenModal={(node) => setModalTarget({ kind: "flow-node", node })}
+                onChange={writable ? replaceDiagram : undefined}
+              />
+            )}
 
-          {diagram.kind === "board" && (
-            <SpatialBoardCanvas
-              diagram={diagram}
-              catalog={catalog}
-              selectedId={selectedId}
-              selectedEdgeId={selectedEdgeId}
-              peers={peers}
-              motionPaused={effectivePaused}
-              onToggleMotion={onToggleMotion}
-              onCursorMove={onCursorMove}
-              onSelectNode={(node) => updateSelected(node ? { kind: "board-node", node } : null, node?.id)}
-              onSelectFrame={(frame) => updateSelected(frame ? { kind: "board-frame", frame } : null, frame?.id)}
-              onSelectEdge={(edge) => updateSelected(edge ? { kind: "board-edge", edge } : null, edge?.id)}
-              onOpenModal={(node) => setModalTarget({ kind: "board-node", node })}
-              onChange={writable ? replaceDiagram : undefined}
-            />
-          )}
+            {diagram.kind === "board" && (
+              <SpatialBoardCanvas
+                diagram={diagram}
+                catalog={catalog}
+                selectedId={selectedId}
+                selectedEdgeId={selectedEdgeId}
+                peers={peers}
+                motionPaused={effectivePaused}
+                onToggleMotion={onToggleMotion}
+                onCursorMove={onCursorMove}
+                onSelectNode={(node) => updateSelected(node ? { kind: "board-node", node } : null, node?.id)}
+                onSelectFrame={(frame) => updateSelected(frame ? { kind: "board-frame", frame } : null, frame?.id)}
+                onSelectEdge={(edge) => updateSelected(edge ? { kind: "board-edge", edge } : null, edge?.id)}
+                onOpenModal={(node) => setModalTarget({ kind: "board-node", node })}
+                onChange={writable ? replaceDiagram : undefined}
+              />
+            )}
+          </Suspense>
         </div>
 
         {/* Docked Right Inspector Sidebar (overlay drawer on mobile) */}
         {inspector && (
           <div className="fixed inset-y-0 right-0 z-30 w-full max-w-[340px] shadow-2xl md:static md:w-[336px] md:shadow-none">
-            <DetailInspector
-              target={inspector}
-              diagram={diagram}
-              catalog={catalog}
-              writable={writable}
-              onChangeDiagram={writable ? replaceDiagram : undefined}
-              onExpand={handleExpandInspector}
-              onClose={() => updateSelected(null, undefined)}
-            />
+            <Suspense fallback={null}>
+              <DetailInspector
+                target={inspector}
+                diagram={diagram}
+                catalog={catalog}
+                writable={writable}
+                onChangeDiagram={writable ? replaceDiagram : undefined}
+                onExpand={handleExpandInspector}
+                onClose={() => updateSelected(null, undefined)}
+              />
+            </Suspense>
           </div>
         )}
       </div>
 
       {/* Rich Detail Modal */}
-      <DetailModal
-        target={modalTarget}
-        catalog={catalog}
-        data={data}
-        onNavigateStar={(selection) => {
-          if (diagram.kind === "star") setModalTarget({ kind: "star", diagram, selection });
-        }}
-        onUpdateShotStatus={writable ? handleUpdateShotStatus : undefined}
-        onClose={() => setModalTarget(null)}
-      />
+      {modalTarget && (
+        <Suspense fallback={null}>
+          <DetailModal
+            target={modalTarget}
+            catalog={catalog}
+            data={data}
+            onNavigateStar={(selection) => {
+              if (diagram.kind === "star") setModalTarget({ kind: "star", diagram, selection });
+            }}
+            onUpdateShotStatus={writable ? handleUpdateShotStatus : undefined}
+            onClose={() => setModalTarget(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
