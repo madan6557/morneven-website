@@ -1,14 +1,6 @@
 import { apiRequest, buildQuery, toPageResponse, type BackendPage } from "@/services/restClient";
 import type { PageInfo } from "@/services/pagination";
 
-export async function requestPasswordReset(email: string, turnstileToken?: string): Promise<void> {
-  await apiRequest("/auth/forgot-password", {
-    method: "POST",
-    auth: false,
-    body: { email, ...(turnstileToken ? { turnstileToken } : {}) },
-  });
-}
-
 export interface PasswordResetRequestRecord {
   id: string;
   email: string;
@@ -51,34 +43,6 @@ export interface PasswordResetRequestPage {
   items: PasswordResetRequestRecord[];
   pageInfo: PageInfo;
   summary: PasswordResetRequestSummary;
-}
-
-export async function submitPasswordResetRequest(input: {
-  email: string;
-  username: string;
-  newPassword: string;
-  confirmPassword: string;
-  identityProof: string;
-  turnstileToken?: string;
-}): Promise<PasswordResetRequestRecord> {
-  return apiRequest("/auth/password-reset/request", {
-    method: "POST",
-    auth: false,
-    body: input,
-  });
-}
-
-export async function confirmApprovedPasswordReset(input: {
-  email: string;
-  username: string;
-  newPassword: string;
-  confirmPassword: string;
-}): Promise<void> {
-  await apiRequest("/auth/password-reset/confirm", {
-    method: "POST",
-    auth: false,
-    body: input,
-  });
 }
 
 export async function listPasswordResetRequests(params: { page?: number; pageSize?: number } = {}): Promise<PasswordResetRequestPage> {

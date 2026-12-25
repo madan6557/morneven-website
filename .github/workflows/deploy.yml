@@ -35,19 +35,15 @@ jobs:
       - name: Verify frontend production build
         env:
           VITE_API_BASE_URL: https://api.morneven.com/api
-          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY || '0x4AAAAAAGkCkMMvsLQfmRk3' }}
         run: npm run build
       - uses: docker/setup-buildx-action@v3
       - name: Build runtime image
-        env:
-          TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY || '0x4AAAAAAGkCkMMvsLQfmRk3' }}
         run: |
           docker buildx build \
             --load \
             --platform linux/amd64 \
             --file Dockerfile \
             --build-arg VITE_API_BASE_URL=https://api.morneven.com/api \
-            --build-arg "VITE_TURNSTILE_SITE_KEY=$TURNSTILE_SITE_KEY" \
             --label "com.morneven.app=website" \
             --label "com.morneven.git-commit=$GITHUB_SHA" \
             --tag "morneven/website:git-$GITHUB_SHA" \
