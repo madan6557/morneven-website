@@ -29,8 +29,9 @@ export type DetailModalTarget =
 
 function LinkedEntityPreview({ item, data }: { item?: CatalogItem; data?: Data }) {
   if (!item) return null;
-  if (item.reference.kind === "page" && data) {
-    const page = data.pages.find((p) => p.id === item.reference.recordId);
+  const { reference } = item;
+  if (reference.kind === "page" && data) {
+    const page = data.pages.find((p) => p.id === reference.recordId);
     if (page) {
       return (
         <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
@@ -39,8 +40,8 @@ function LinkedEntityPreview({ item, data }: { item?: CatalogItem; data?: Data }
       );
     }
   }
-  if (item.reference.kind === "report" && data) {
-    const report = data.reports.find((r) => r.id === item.reference.recordId);
+  if (reference.kind === "report" && data) {
+    const report = data.reports.find((r) => r.id === reference.recordId);
     if (report) return <ReportView report={report} />;
   }
   const cat = categoryMeta(item.category);

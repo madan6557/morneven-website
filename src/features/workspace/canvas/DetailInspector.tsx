@@ -118,7 +118,7 @@ export function DetailInspector({
       <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-3.5 py-2.5">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Inspector</span>
         <div className="flex items-center gap-1">
-          {target.type !== "flow-edge" && target.type !== "board-edge" && target.type !== "board-frame" && (
+          {target.kind !== "flow-edge" && target.kind !== "board-edge" && target.kind !== "board-frame" && (
             <button
               type="button"
               onClick={onExpand}

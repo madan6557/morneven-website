@@ -191,7 +191,34 @@ function unwrapPayload<T>(payload: unknown, status: number): T {
   return payload as T;
 }
 
-async function refreshAccessToken(): Promise<boolean> {
+/** True when the server rejected the session itself, rather than failing to check it. */
+export function isSessionRejected(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 401 || error.status === 403);
+}
+
+let refreshing: Promise<boolean> | null = null;
+
+/**
+ * A refresh token works once, and using it again makes the backend end every
+ * session of the user. Requests that expire together therefore share one refresh,
+ * and the lock extends that to other tabs.
+ */
+function refreshAccessToken(rejectedToken: string | null): Promise<boolean> {
+  refreshing ??= withRefreshLock(() => rotateTokens(rejectedToken)).finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+
+function withRefreshLock(run: () => Promise<boolean>): Promise<boolean> {
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  return locks ? locks.request("morneven-token-refresh", run) : run();
+}
+
+async function rotateTokens(rejectedToken: string | null): Promise<boolean> {
+  const current = getAccessToken();
+  if (current && current !== rejectedToken) return true;
+
   const refreshToken = getRefreshToken();
   if (!refreshToken) return false;
 
@@ -204,12 +231,17 @@ async function refreshAccessToken(): Promise<boolean> {
     });
 
     if (!payload.token) return false;
+    // Signing out while this was pending must stay signed out.
+    if (getRefreshToken() !== refreshToken) return false;
     setAuthTokens(payload.token, payload.refreshToken ?? refreshToken);
     return true;
   } catch (error) {
-    if (error instanceof ApiError && error.status === 429) return false;
-    clearAuthTokens();
-    return false;
+    if (isSessionRejected(error)) {
+      clearAuthTokens();
+      return false;
+    }
+    // The session could not be checked. Report that instead of the 401.
+    throw error;
   }
 }
 
@@ -229,10 +261,8 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     requestHeaders.set("Content-Type", "application/json");
   }
 
-  if (auth) {
-    const token = getAccessToken();
-    if (token) requestHeaders.set("Authorization", `Bearer ${token}`);
-  }
+  const token = auth ? getAccessToken() : null;
+  if (token) requestHeaders.set("Authorization", `Bearer ${token}`);
 
   const timeoutController = new AbortController();
   let timedOut = false;
@@ -275,7 +305,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
 
   if (!response.ok) {
     if (response.status === 401 && auth && retryOnUnauthorized) {
-      const refreshed = await refreshAccessToken();
+      const refreshed = await refreshAccessToken(token);
       if (refreshed) {
         return apiRequest<T>(path, { ...options, retryOnUnauthorized: false });
       }
@@ -347,10 +377,8 @@ export async function apiUploadForm<T>(
     xhr.withCredentials = true;
     xhr.timeout = timeoutMs;
 
-    if (auth) {
-      const token = getAccessToken();
-      if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
-    }
+    const token = auth ? getAccessToken() : null;
+    if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
 
     xhr.upload.onprogress = (event) => {
       const total = event.lengthComputable && event.total > 0 ? event.total : undefined;
@@ -364,13 +392,14 @@ export async function apiUploadForm<T>(
       if (xhr.status < 200 || xhr.status >= 300) {
         if (xhr.status === 401 && auth && retryOnUnauthorized) {
           try {
-            const refreshed = await refreshAccessToken();
+            const refreshed = await refreshAccessToken(token);
             if (refreshed) {
               resolve(apiUploadForm<T>(path, form, { ...options, retryOnUnauthorized: false }));
               return;
             }
-          } catch {
-            // Fall through to the original unauthorized response.
+          } catch (error) {
+            reject(error);
+            return;
           }
         }
 
