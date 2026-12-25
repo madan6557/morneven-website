@@ -39,7 +39,15 @@ const software = [
     platform: "Windows",
     description: "Play and trim audio with global hotkeys, an overlay, and virtual audio routing.",
   },
+  {
+    name: "HIVE",
+    logo: logoColor,
+    platform: "Web, by invitation",
+    description: "Deploy apps, databases, and storage from a repository or an image.",
+  },
 ];
+
+const hiveUrl = "https://hive.morneven.com";
 
 export default function Landing() {
   const { isAuthenticated } = useAuth();
@@ -119,7 +127,7 @@ export default function Landing() {
 
           <section id="technologies" className="scroll-mt-32 border-t border-border py-10 sm:py-14 md:scroll-mt-20">
             <h2 className="mb-5 font-display text-xl font-semibold sm:text-2xl">Software</h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {software.map(({ name, logo, platform, description }) => (
                 <article key={name} className="rounded-lg border border-border bg-card p-5">
                   <div className="flex items-center gap-3">
@@ -134,6 +142,12 @@ export default function Landing() {
                     <div className="mt-3 flex flex-wrap gap-x-4">
                       <Link to="/privacy" className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4">Privacy policy</Link>
                       <Link to="/terms" className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4">Terms of service</Link>
+                    </div>
+                  )}
+                  {name === "HIVE" && (
+                    <div className="mt-3 flex flex-wrap gap-x-4">
+                      <a href={`${hiveUrl}/docs`} className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4">Documentation</a>
+                      <a href={hiveUrl} className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4">Open HIVE</a>
                     </div>
                   )}
                 </article>
