@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import MapPage from "../MapPage";
 import { activity, localDate, DAY, describe } from "./model";
+import { noEdits } from "./mapData";
 import atlas from "../../../public/gemora/atlas.json";
 import chronicle from "../../../public/gemora/chronicle.json";
 
@@ -108,10 +109,14 @@ it("keeps the last survey when disconnected, then catches up from the server", a
       },
     ],
   };
-  request
+  const pulse = vi
+    .fn()
     .mockResolvedValueOnce(live)
     .mockRejectedValueOnce(new Error("offline"))
     .mockResolvedValueOnce({ ...live, server_ms: now + DAY, tick: tick + 1 });
+  request.mockImplementation((path: string) =>
+    path === "/map/pulse" ? pulse() : Promise.reject(new Error("no published map")),
+  );
   render(
     <MemoryRouter>
       <MapPage />
@@ -126,5 +131,23 @@ it("keeps the last survey when disconnected, then catches up from the server", a
   document.dispatchEvent(new Event("visibilitychange"));
   await waitFor(() => expect(screen.getByText(/17 Halwen/)).toBeTruthy());
   expect(screen.queryByText(/One minute of silence/)).toBeNull();
-  expect(request.mock.calls[0][0]).toBe("/map/pulse");
+});
+
+it("opens on the author's published map", async () => {
+  const edits = noEdits();
+  edits.sites = { set: [{ ...site, name: "Lirang Harbor", x: 100 }], del: ["iron"] };
+  request.mockImplementation((path: string) =>
+    path === "/map/atlas"
+      ? Promise.resolve({ revision: 3, updatedAt: null, edits })
+      : Promise.reject(new Error("offline")),
+  );
+  render(
+    <MemoryRouter>
+      <MapPage />
+    </MemoryRouter>,
+  );
+  expect(await screen.findByRole("heading", { name: "Lirang Harbor" })).toBeTruthy();
+  expect(screen.getByText(/100\.000° E/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "The Iron Citadel" })).toBeNull();
+  expect(screen.queryByText("Edit map")).toBeNull();
 });

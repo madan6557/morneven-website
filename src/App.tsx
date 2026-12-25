@@ -10,7 +10,7 @@ import { useWorkspaceUserId, workspaceQueryKey } from "@/features/workspace/sess
 import { AuthorRoute } from "@/components/AuthorRoute";
 import { DesktopWorkspaceGate } from "@/components/DesktopWorkspaceGate";
 import { applyTheme, resolveInitialTheme } from "@/lib/theme";
-import { canAccessBotManager } from "@/lib/pl";
+import { canAccessBotManager, canEditWorldMap } from "@/lib/pl";
 import { isDesktopApp, isDesktopPathAllowed } from "@/services/desktop/runtime";
 
 const queryClient = new QueryClient();
@@ -57,6 +57,11 @@ function BotManagerRoute() {
   return isAuthenticated && canAccessBotManager(personnelLevel, role)
     ? <BotManagerPage />
     : <OwnedBotManagerPage />;
+}
+
+function MapRoute() {
+  const { isAuthenticated, personnelLevel, role } = useAuth();
+  return <MapPage canEdit={isAuthenticated && canEditWorldMap(personnelLevel, role)} />;
 }
 
 function RouteFallback() {
@@ -129,7 +134,7 @@ function App() {
                   <Route path="/lore/other/:id" element={<OtherDetail />} />
                   <Route path="/lore/events/:id" element={<EventDetail />} />
                   <Route path="/lore/personnel" element={<PersonnelLevelPage />} />
-                  <Route path="/maps" element={<MapPage />} />
+                  <Route path="/maps" element={<MapRoute />} />
                   <Route path="/author/layout/:kind/:entityId" element={<AuthorRoute><ContentLayoutPage /></AuthorRoute>} />
                   <Route path="/author" element={<AuthorRoute><AuthorDashboard /></AuthorRoute>} />
                   <Route path="/personnel" element={<PersonnelManagementPage />} />

@@ -13,7 +13,7 @@ export async function getMapMarkers(): Promise<MapMarker[]> {
 }
 
 export async function saveMapMarkers(next: MapMarker[]): Promise<MapMarker[]> {
-  return apiRequest<MapMarker[]>("/map/markers", { method: "PUT", body: next });
+  return apiRequest<MapMarker[]>("/map/markers", { method: "PUT", body: { markers: next } });
 }
 
 export function getMapImage(): string {
@@ -43,7 +43,7 @@ export function setMapImage(url: string) {
 export async function setMapImageRemote(url: string): Promise<string> {
   const data = await apiRequest<string | { url?: string; imageUrl?: string }>("/map/image", {
     method: "PUT",
-    body: { url },
+    body: { imageUrl: url },
   });
   if (typeof data === "string") return normalizeMapImageUrl(data);
   return normalizeMapImageUrl(data.url ?? data.imageUrl ?? url);
