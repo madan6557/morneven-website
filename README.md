@@ -39,7 +39,7 @@ If the backend hostname changes, update the CSP `connect-src` allowlist in both
 - Google Fonts is not required.
 - No external scripts are loaded.
 - People sign in, register and reset passwords at WARD (`ward.morneven.com`), which
-  returns them to `/auth/ward`. WARD serves `/infra-access` on the website's domain.
+  returns them to `/auth/ward`.
   In development, `/auth` also offers a direct sign-in to the configured backend.
 - Image and media rendering is restricted to self, data, and blob URLs.
 - Storage media is fetched through authenticated backend proxy endpoints.

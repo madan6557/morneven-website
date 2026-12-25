@@ -37,8 +37,7 @@ export async function finishWard<T>(hash: string): Promise<{ data: T; destinatio
   const code = answer.get("code");
   if (!pending || !code || answer.get("state") !== pending.state) throw new Error("This sign-in has expired. Start again.");
 
-  // Served by WARD on this domain.
-  const response = await fetch("/infra-access/website", {
+  const response = await fetch(`${WARD_URL}/api/sso/website`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ code, verifier: pending.verifier }),

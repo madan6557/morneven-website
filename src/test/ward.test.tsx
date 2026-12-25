@@ -23,7 +23,7 @@ beforeEach(() => {
   answer = () => Response.json({ data: tokens });
   vi.stubGlobal("location", { ...window.location, assign: (url: string) => opened.push(new URL(url)), hash: "" });
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
-    if (input !== "/infra-access/website") return Response.json({ data: {} });
+    if (input !== "https://ward.morneven.com/api/sso/website") return Response.json({ data: {} });
     requests.push({ path: input, body: JSON.parse(String(init?.body)) });
     return answer();
   }));

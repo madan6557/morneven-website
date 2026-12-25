@@ -58,6 +58,7 @@ const connectOrigins = [
   "https://backend.morneven.com",
   "wss://backend.morneven.com",
   "https://api.morneven.com",
+  "https://ward.morneven.com",
   "wss://api.morneven.com",
   "https://api.dev.morneven.com",
   "wss://api.dev.morneven.com",
