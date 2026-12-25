@@ -81,7 +81,7 @@ export const EntityCard = memo(function EntityCard({
       onClick={(e) => { e.stopPropagation(); onSelect?.(); }}
       onDoubleClick={(e) => { e.stopPropagation(); onDoubleClick?.(); }}
       onKeyDown={(e) => {
-        if (e.key === "Enter") { e.stopPropagation(); onDoubleClick?.() ?? onSelect?.(); }
+        if (e.key === "Enter") { e.stopPropagation(); onDoubleClick?.(); onSelect?.(); }
         if (e.key === " ") { e.preventDefault(); e.stopPropagation(); onSelect?.(); }
       }}
       style={{ ...style, ...ringStyle }}

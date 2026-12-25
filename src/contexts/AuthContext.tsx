@@ -7,11 +7,11 @@ import {
   type PersonnelTrack,
 } from "@/lib/pl";
 import {
-  ApiError,
   apiRequest,
   clearAuthTokens,
   getAccessToken,
   getRefreshToken,
+  isSessionRejected,
   setAuthTokens,
 } from "@/services/restClient";
 import { connectRealtime, disconnectRealtime } from "@/services/realtime";
@@ -26,11 +26,9 @@ interface AuthState {
   role: UserRole;
   personnelLevel: PersonnelLevel;
   track: PersonnelTrack;
-  passwordSnapshot?: string;
   setPersonnelLevel: (level: PersonnelLevel) => void;
   setTrack: (track: PersonnelTrack) => void;
   login: (email: string, password: string, turnstileToken?: string) => Promise<void>;
-  verifyPassword: (password: string) => boolean;
   register: (email: string, password: string, username: string, turnstileToken?: string) => Promise<void>;
   guestLogin: () => Promise<void>;
   logout: () => void;
@@ -62,7 +60,6 @@ interface SavedAuth {
   role: UserRole;
   personnelLevel?: PersonnelLevel;
   track?: PersonnelTrack;
-  passwordSnapshot?: string;
   token?: string;
   refreshToken?: string;
 }
@@ -85,7 +82,6 @@ function writeSavedAuth(next: {
   role: UserRole;
   personnelLevel: PersonnelLevel;
   track: PersonnelTrack;
-  passwordSnapshot?: string;
 }) {
   if (typeof window === "undefined") return;
 
@@ -136,8 +132,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isDesktopApp ? (desktopWorkspace.meta?.profile.track ?? "executive") : (hasDemoToken ? DEFAULT_TRACK_BY_ROLE.guest : (saved?.track ?? DEFAULT_TRACK_BY_ROLE[saved?.role ?? "guest"]))
   );
 
-  const [passwordSnapshot, setPasswordSnapshot] = useState(hasDemoToken ? "" : (saved?.passwordSnapshot ?? ""));
-
   useEffect(() => {
     if (isDesktopApp) return;
     const token = getAccessToken();
@@ -150,7 +144,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setRole("guest");
       setPersonnelLevel(DEFAULT_PL_BY_ROLE.guest);
       setTrack(DEFAULT_TRACK_BY_ROLE.guest);
-      setPasswordSnapshot("");
       clearSavedAuth();
       clearAuthTokens();
       return;
@@ -170,23 +163,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       .catch((error) => {
         if (cancelled) return;
-        if (error instanceof ApiError && error.status === 429 && saved?.isAuthenticated) {
-          setIsAuthenticated(true);
-          setUserId(saved.userId ?? null);
-          setUsername(saved.username);
-          setRole(saved.role);
-          setPersonnelLevel(saved.personnelLevel ?? DEFAULT_PL_BY_ROLE[saved.role]);
-          setTrack(saved.track ?? DEFAULT_TRACK_BY_ROLE[saved.role]);
-          setPasswordSnapshot(saved.passwordSnapshot ?? "");
-          return;
-        }
+        // An unreachable or busy backend says nothing about this session.
+        if (saved?.isAuthenticated && !isSessionRejected(error)) return;
         setIsAuthenticated(false);
         setUserId(null);
         setUsername("Guest");
         setRole("guest");
         setPersonnelLevel(DEFAULT_PL_BY_ROLE.guest);
         setTrack(DEFAULT_TRACK_BY_ROLE.guest);
-        setPasswordSnapshot("");
         clearSavedAuth();
         clearAuthTokens();
       });
@@ -196,20 +180,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [
     saved?.isAuthenticated,
-    saved?.passwordSnapshot,
-    saved?.personnelLevel,
-    saved?.role,
     saved?.token,
-    saved?.track,
-    saved?.userId,
-    saved?.username,
   ]);
 
   // Save to localStorage whenever auth state changes
   useEffect(() => {
     if (isDesktopApp) return;
-    writeSavedAuth({ isAuthenticated, userId, username, role, personnelLevel, track, passwordSnapshot });
-  }, [isAuthenticated, userId, username, role, personnelLevel, track, passwordSnapshot]);
+    writeSavedAuth({ isAuthenticated, userId, username, role, personnelLevel, track });
+  }, [isAuthenticated, userId, username, role, personnelLevel, track]);
 
   useEffect(() => {
     if (isDesktopApp) return;
@@ -267,7 +245,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [isAuthenticated, role, username]);
 
-  const applyAuthResponse = (data: AuthResponse, password: string) => {
+  const applyAuthResponse = (data: AuthResponse) => {
     if (!data.token) throw new Error("Authentication token missing");
     setAuthTokens(data.token, data.refreshToken);
     const next = normalizeUser(data.user);
@@ -277,7 +255,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRole(next.role);
     setPersonnelLevel(next.personnelLevel);
     setTrack(next.track);
-    setPasswordSnapshot(password);
   };
 
   const login = async (email: string, password: string, turnstileToken?: string) => {
@@ -287,7 +264,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       body: { email: email.trim().toLowerCase(), password, ...(turnstileToken ? { turnstileToken } : {}) },
       auth: false,
     });
-    applyAuthResponse(data, password);
+    applyAuthResponse(data);
   };
 
   const register = async (email: string, password: string, name: string, turnstileToken?: string) => {
@@ -303,7 +280,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       auth: false,
     });
     if (data.token) {
-      applyAuthResponse(data, password);
+      applyAuthResponse(data);
     } else {
       await login(email, password, turnstileToken);
     }
@@ -312,7 +289,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const guestLogin = async () => {
     if (isDesktopApp) throw new Error("Guest login is unavailable in local-only mode.");
     const data = await apiRequest<AuthResponse>("/auth/guest", { method: "POST", auth: false });
-    applyAuthResponse(data, "");
+    applyAuthResponse(data);
   };
 
   const logout = () => {
@@ -328,12 +305,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRole("guest");
     setPersonnelLevel(DEFAULT_PL_BY_ROLE.guest);
     setTrack(DEFAULT_TRACK_BY_ROLE.guest);
-    setPasswordSnapshot("");
     clearSavedAuth();
     clearAuthTokens();
   };
-
-  const verifyPassword = (password: string) => Boolean(passwordSnapshot) && passwordSnapshot === password;
 
   return (
     <AuthContext.Provider
@@ -350,7 +324,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         register,
         guestLogin,
         logout,
-        verifyPassword,
       }}
     >
       {children}

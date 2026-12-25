@@ -79,7 +79,7 @@ export default function ProjectWorkspacePage() {
 
 function WorkspacePage({ id, userId }: { id: string; userId: string }) {
   const cache = useQueryClient();
-  const { user } = useAuth();
+  const { username } = useAuth();
   const [params, setParams] = useSearchParams();
   const selected: ViewKey = views.find((v) => v.key === params.get("view"))?.key ?? "diagrams";
   const queryKey = workspaceQueryKey(userId, "workspace", id);
@@ -147,7 +147,7 @@ function WorkspacePage({ id, userId }: { id: string; userId: string }) {
   const { rtStatus, peers, sendCursor } = useWorkspaceCollaboration({
     projectId: id,
     enabled: Boolean(workspace),
-    currentUsername: user?.username,
+    currentUsername: username,
     view: selected,
     diagramId: selected === "diagrams" ? activeDiagram?.id : undefined,
     selectedId: selectedCanvasId,

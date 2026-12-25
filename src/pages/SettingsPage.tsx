@@ -30,6 +30,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { showValidation } from "@/components/ui/validation-dialog";
 import { useAuth } from "@/contexts/AuthContext";
+import { isDesktopApp } from "@/services/desktop/runtime";
 import { PERSONNEL_TRACKS } from "@/lib/pl";
 import {
   getSystemChatSnapshotRemote,
@@ -237,7 +238,7 @@ function chatResetScopeCount(report: ChatReconciliationReport, scope: ChatResetS
 }
 
 export default function SettingsPage() {
-  const { role, username, personnelLevel, track, verifyPassword, logout } = useAuth();
+  const { role, username, personnelLevel, track, logout } = useAuth();
   const { toast } = useToast();
   const [quota, setQuota] = useState<{ pl2: number; pl3: number; pl4: number } | null>(null);
   const [history, setHistory] = useState<ExtractionJob[]>([]);
@@ -603,14 +604,14 @@ export default function SettingsPage() {
   const canAuthenticateExtraction =
     isPl7Author &&
     confirmText === "CONFIRM" &&
-    verifyPassword(password) &&
+    !isDesktopApp && password !== "" &&
     extractionSecretKey.trim().length >= 16;
   const canRun =
     canAuthenticateExtraction &&
     (mode === "db" || mediaSources.length > 0);
   const canAuthenticateBackupSchedule =
     isPl7Author &&
-    verifyPassword(password) &&
+    !isDesktopApp && password !== "" &&
     extractionSecretKey.trim().length >= 16;
   const canSaveBackupSchedule =
     canAuthenticateBackupSchedule &&
@@ -621,7 +622,7 @@ export default function SettingsPage() {
   const canRunMigration =
     isPl7Author &&
     migrationConfirmText === "MIGRATION" &&
-    verifyPassword(migrationPassword) &&
+    !isDesktopApp && migrationPassword !== "" &&
     migrationSecretKey.trim().length >= 16 &&
     (migrationMode === "backup"
       ? Boolean(migrationBackupFile)
