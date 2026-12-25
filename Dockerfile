@@ -5,8 +5,6 @@ WORKDIR /app
 
 ARG VITE_API_BASE_URL=https://api.morneven.com/api
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
-ARG VITE_TURNSTILE_SITE_KEY=""
-ENV VITE_TURNSTILE_SITE_KEY=$VITE_TURNSTILE_SITE_KEY
 
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund

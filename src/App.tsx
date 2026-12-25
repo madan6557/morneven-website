@@ -20,7 +20,8 @@ const AppLayout = lazy(() => import("./components/AppLayout").then(module => ({ 
 
 const Landing = lazy(() => import("./pages/Landing"));
 const Auth = lazy(() => import("./pages/Auth"));
-const PasswordResetConfirmationPage = lazy(() => import("./pages/PasswordResetConfirmationPage"));
+const WardReturn = lazy(() => import("./pages/WardReturn"));
+const ConfirmResetInWard = lazy(() => import("./pages/WardReturn").then((page) => ({ default: page.ConfirmResetInWard })));
 const HomePage = lazy(() => import("./pages/HomePage"));
 const ActivityPage = lazy(() => import("./pages/ActivityPage"));
 const ProjectsPage = lazy(() => import("./pages/ProjectsPage"));
@@ -112,7 +113,8 @@ function App() {
                 <Routes>
                 <Route path="/" element={isDesktopApp ? <Navigate to="/author" replace /> : <Landing />} />
                 <Route path="/auth" element={<Auth />} />
-                <Route path="/auth/password-reset/confirm" element={<PasswordResetConfirmationPage />} />
+                <Route path="/auth/password-reset/confirm" element={<ConfirmResetInWard />} />
+                <Route path="/auth/ward" element={<WardReturn />} />
                 <Route path="/privacy" element={<PrivacyPolicy />} />
                 <Route path="/terms" element={<TermsOfService />} />
                 <Route path="/projects/:id/workspace" element={<ProjectWorkspacePage />} />

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useState, useEffect, type ReactNode } from "react";
 import type { UserRole } from "@/types";
 import {
   DEFAULT_PL_BY_ROLE,
@@ -28,8 +28,8 @@ interface AuthState {
   track: PersonnelTrack;
   setPersonnelLevel: (level: PersonnelLevel) => void;
   setTrack: (track: PersonnelTrack) => void;
-  login: (email: string, password: string, turnstileToken?: string) => Promise<void>;
-  register: (email: string, password: string, username: string, turnstileToken?: string) => Promise<void>;
+  completeSignIn: (data: AuthResponse) => void;
+  login: (email: string, password: string) => Promise<void>;
   guestLogin: () => Promise<void>;
   logout: () => void;
 }
@@ -47,7 +47,7 @@ interface BackendUser {
   track: PersonnelTrack;
 }
 
-interface AuthResponse {
+export interface AuthResponse {
   token?: string;
   refreshToken?: string;
   user: BackendUser;
@@ -245,7 +245,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [isAuthenticated, role, username]);
 
-  const applyAuthResponse = (data: AuthResponse) => {
+  const completeSignIn = useCallback((data: AuthResponse) => {
     if (!data.token) throw new Error("Authentication token missing");
     setAuthTokens(data.token, data.refreshToken);
     const next = normalizeUser(data.user);
@@ -255,41 +255,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRole(next.role);
     setPersonnelLevel(next.personnelLevel);
     setTrack(next.track);
-  };
+  }, []);
 
-  const login = async (email: string, password: string, turnstileToken?: string) => {
+  const login = async (email: string, password: string) => {
     if (isDesktopApp) throw new Error("Backend login is available from the sync action.");
     const data = await apiRequest<AuthResponse>("/auth/login", {
       method: "POST",
-      body: { email: email.trim().toLowerCase(), password, ...(turnstileToken ? { turnstileToken } : {}) },
+      body: { email: email.trim().toLowerCase(), password },
       auth: false,
     });
-    applyAuthResponse(data);
-  };
-
-  const register = async (email: string, password: string, name: string, turnstileToken?: string) => {
-    if (isDesktopApp) throw new Error("Backend registration is unavailable in local-only mode.");
-    const data = await apiRequest<AuthResponse>("/auth/register", {
-      method: "POST",
-      body: {
-        email: email.trim().toLowerCase(),
-        password,
-        username: name.trim() || email.split("@")[0],
-        ...(turnstileToken ? { turnstileToken } : {}),
-      },
-      auth: false,
-    });
-    if (data.token) {
-      applyAuthResponse(data);
-    } else {
-      await login(email, password, turnstileToken);
-    }
+    completeSignIn(data);
   };
 
   const guestLogin = async () => {
     if (isDesktopApp) throw new Error("Guest login is unavailable in local-only mode.");
     const data = await apiRequest<AuthResponse>("/auth/guest", { method: "POST", auth: false });
-    applyAuthResponse(data);
+    completeSignIn(data);
   };
 
   const logout = () => {
@@ -320,8 +301,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         track,
         setPersonnelLevel,
         setTrack,
+        completeSignIn,
         login,
-        register,
         guestLogin,
         logout,
       }}
