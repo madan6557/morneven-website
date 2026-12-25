@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense } from "react";
+import { useState, useEffect, useMemo, lazy, Suspense } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowUpRight,
@@ -14,9 +14,13 @@ import {
   Route,
   Layers,
   Landmark,
+  PencilRuler,
 } from "lucide-react";
 import { apiRequest, getApiBaseUrl } from "@/services/restClient";
+import { getPublishedMap } from "./atlas/api";
 import { Chart } from "./atlas/Chart";
+import { applyEdits, noEdits, surveyMap } from "./atlas/mapData";
+import type { MapEdits } from "./atlas/mapData";
 import {
   activity,
   describe,
@@ -35,6 +39,8 @@ const tabs = [
   ["Field map", Layers],
 ] as const;
 type Bundle = [Atlas, Archive, string[]];
+/** How long the map waits for the author's edits before it opens on the survey files. */
+const EDITS_WAIT = 1500;
 const wiki: Record<string, string> = {
   iron: "places/place-001",
   hollows: "places/place-003",
@@ -44,8 +50,10 @@ const wiki: Record<string, string> = {
 };
 export default function MapPage({
   archiveFiles,
-}: { archiveFiles?: Bundle } = {}) {
+  canEdit = false,
+}: { archiveFiles?: Bundle; canEdit?: boolean } = {}) {
   const [bundle, load] = useState<Bundle>(archiveFiles);
+  const [edits, setEdits] = useState<MapEdits>(noEdits);
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
   const [tab, setTab] = useState<string>("Atlas");
@@ -64,12 +72,19 @@ export default function MapPage({
     if (archiveFiles) return;
     const ac = new AbortController();
     setFailed(false);
+    const published = getPublishedMap(ac.signal)
+      .then((data) => {
+        if (!ac.signal.aborted && data?.edits) setEdits(data.edits);
+      })
+      .catch(() => undefined);
+    const waited = new Promise((resolve) => window.setTimeout(resolve, EDITS_WAIT));
     Promise.all([
       readFile<Atlas>("atlas", ac.signal),
       readFile<Archive>("chronicle", ac.signal),
       readFile<string[]>("land", ac.signal),
     ])
-      .then((data) => {
+      .then(async (data) => {
+        await Promise.race([published, waited]);
         if (!ac.signal.aborted) load(data);
       })
       .catch(() => {
@@ -129,9 +144,11 @@ export default function MapPage({
     );
     return () => window.clearTimeout(id);
   }, [live, history, offline, now]);
-  if (!bundle)
+  const survey = useMemo(() => bundle && surveyMap(bundle[0], bundle[2]), [bundle]);
+  const map = useMemo(() => survey && applyEdits(survey, edits), [survey, edits]);
+  if (!bundle || !map)
     return (
-      <div className="p-10 text-center">
+      <div className="p-10 text-center font-body text-sm text-muted-foreground">
         {failed ? (
           <button onClick={() => retry((v) => v + 1)}>
             Map unavailable · Retry
@@ -141,10 +158,11 @@ export default function MapPage({
         )}
       </div>
     );
-  const [atlas, archive, land] = bundle;
+  const [atlas, archive] = bundle;
   const year = archive.years[index];
-  const site = atlas.sites.find((s) => s.id === selected)!;
-  const zone = atlas.zones.find((z) => z.id === site.zone)!;
+  const branch = map.sites.find((s) => s.id === "lira");
+  const site = map.sites.find((s) => s.id === selected) ?? map.sites[0];
+  const zone = atlas.zones.find((z) => z.id === site.zone) ?? atlas.zones[0];
   const pulse = history ? undefined : live?.data;
   const active = pulse?.regions.find((r) => r.id === site.id);
   const faction = pulse?.factions?.find((f) => f.id === active?.faction_id);
@@ -166,8 +184,11 @@ export default function MapPage({
   const local = pulse
     ? localDate(archive.tick, elapsed, site.offset)
     : localDate(archive.tick - (64 - year.year) * 364, 0, 0);
-  const shoal = atlas.changes.filter((c) => c.year <= local.year).pop()!;
-  const shoalPanel = site.id === "lira" && (
+  const shoal = map.bank
+    .filter((c) => c.year <= local.year)
+    .sort((a, b) => a.year - b.year)
+    .pop();
+  const shoalPanel = shoal && site.id === "lira" && (
     <article>
       <small>Western bank · {shoal.year} YAR</small>
       <h3>{shoal.title}</h3>
@@ -177,12 +198,13 @@ export default function MapPage({
       </button>
     </article>
   );
+  const chronicled = map.sites.find((s) => s.id === year.place);
   const months = Object.keys(atlas.months),
     days = Object.keys(atlas.days);
   const closed = pulse
     ? pulse.routes.filter((r) => !r.active).map((r) => r.id)
     : year.closed;
-  const paths = atlas.routes.filter((r) => r.a === site.id || r.b === site.id);
+  const paths = map.routes.filter((r) => r.a === site.id || r.b === site.id);
   const reports = pulse?.events
     .filter((e) => e.target === site.id)
     .slice(-2)
@@ -191,7 +213,7 @@ export default function MapPage({
     (r) => local.year >= r.since && (local.year - r.since) % r.interval === 0,
   );
   const rite = activity(calendar, local, site);
-  const results = atlas.sites.filter((s) =>
+  const results = map.sites.filter((s) =>
     [
       s.name,
       s.biome,
@@ -316,8 +338,10 @@ export default function MapPage({
               onChange={(e) => {
                 const v = e.target.value;
                 filter(v);
-                if (v === "wild" && !site.wild) pick("lantern");
-                if (v === "cities" && site.wild) pick("lira");
+                if ((v === "wild" && !site.wild) || (v === "cities" && site.wild)) {
+                  const other = map.sites.find((s) => !s.wild !== !site.wild);
+                  if (other) pick(other.id);
+                }
               }}
             >
               <option value="all">All regions</option>
@@ -327,17 +351,25 @@ export default function MapPage({
               <option value="coasts">Lost coastlines</option>
               <option value="risk">Danger levels</option>
             </select>
-            <button
-              className="gem-branch"
-              onClick={() => {
-                filter("all");
-                changeSite(atlas.sites[0], true);
-                setTab("Atlas");
-              }}
-            >
-              <LocateFixed />
-              Banjarbaru
-            </button>
+            {branch && (
+              <button
+                className="gem-branch"
+                onClick={() => {
+                  filter("all");
+                  changeSite(branch, true);
+                  setTab("Atlas");
+                }}
+              >
+                <LocateFixed />
+                Banjarbaru
+              </button>
+            )}
+            {canEdit && (
+              <Link className="gem-branch" to="/author?tab=map">
+                <PencilRuler />
+                Edit map
+              </Link>
+            )}
             <button
               disabled={!!archiveFiles && !history}
               className={"gem-status " + (pulse && !offline ? "online" : "")}
@@ -365,15 +397,14 @@ export default function MapPage({
           <div className="gem-body">
             <div className="gem-main">
               <Chart
-                atlas={atlas}
-                land={land}
+                map={map}
                 site={site}
                 onPick={(s) => {
                   changeSite(s);
                   setTab("Atlas");
                 }}
                 layer={layer}
-                shoal={shoal.shape}
+                bank={shoal}
                 closed={closed}
                 focus={focus}
               />
@@ -504,20 +535,19 @@ export default function MapPage({
                   <small>Anniversary record · {year.year} YAR</small>
                   <h2>{year.title}</h2>
                   <p>{year.story}</p>
-                  <button
-                    className="gem-jump"
-                    onClick={() => {
-                      changeSite(
-                        atlas.sites.find((s) => s.id === year.place)!,
-                        true,
-                      );
-                      setTab("Atlas");
-                    }}
-                  >
-                    <LocateFixed />
-                    {atlas.sites.find((s) => s.id === year.place)?.name}
-                    <ArrowUpRight />
-                  </button>
+                  {chronicled && (
+                    <button
+                      className="gem-jump"
+                      onClick={() => {
+                        changeSite(chronicled, true);
+                        setTab("Atlas");
+                      }}
+                    >
+                      <LocateFixed />
+                      {chronicled.name}
+                      <ArrowUpRight />
+                    </button>
+                  )}
                   <article>
                     <small>World survey · 16 Halwen</small>
                     <dl>
@@ -612,7 +642,7 @@ export default function MapPage({
                       Morneven · Banjarbaru branch
                     </h3>
                   )}
-                  <p>{describe(site, local.year)}</p>
+                  {describe(site, local.year) && <p>{describe(site, local.year)}</p>}
                   {rite && (
                     <button
                       className="gem-rite"
@@ -720,7 +750,7 @@ export default function MapPage({
                         Connections · {paths.length}
                       </summary>
                       {paths.map((r) => {
-                        const to = atlas.sites.find(
+                        const to = map.sites.find(
                           (p) => p.id === (r.a === site.id ? r.b : r.a),
                         )!;
                         return (
@@ -742,10 +772,12 @@ export default function MapPage({
                       })}
                     </details>
                   )}
-                  <details>
-                    <summary>Origin of the name</summary>
-                    <p>{site.root}</p>
-                  </details>
+                  {site.root && (
+                    <details>
+                      <summary>Origin of the name</summary>
+                      <p>{site.root}</p>
+                    </details>
+                  )}
                   {(pulse ? reports?.length : !!last?.dispatch) ? (
                     <article>
                       <small>Dispatches</small>

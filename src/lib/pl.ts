@@ -292,3 +292,8 @@ export function canAccessOwnedBotManager(level: PersonnelLevel, role: UserRole):
 export function canAccessBotManager(level: PersonnelLevel, role: UserRole): boolean {
   return level >= PL_FULL_AUTHORITY && (role === "author" || role === "admin");
 }
+
+/** The world map belongs to the author. An admin or security account at L7 can't change it. */
+export function canEditWorldMap(level: PersonnelLevel, role: UserRole): boolean {
+  return level >= PL_FULL_AUTHORITY && role === "author";
+}

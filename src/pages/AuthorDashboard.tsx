@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useRef, type ReactNode } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -18,14 +18,15 @@ import {
   type CommandCenterPreset,
   type CommandCenterSettings,
 } from "@/services/commandCenterSettings";
-import type { Project, Character, CharacterContribution, Place, Technology, GalleryItem, DocItem, ProjectPatch, Creature, OtherLore, LoreEvent, EventRelatedLink, MapMarker, MapZoneStatus, CreatureClassification, CreatureDangerLevel, LoreMeta, LoreFieldNote, Skill, Feature } from "@/types";
-import { Pencil, Trash2, Plus, X, Save, Upload, Link as LinkIcon, Image, Video, File as FileIcon, Calendar, LayoutDashboard, RotateCcw, Map as MapIcon, Star, CheckCircle2, FilePlus, RefreshCw, Loader2, ChevronDown } from "lucide-react";
+import type { Project, Character, CharacterContribution, Place, Technology, GalleryItem, DocItem, ProjectPatch, Creature, OtherLore, LoreEvent, EventRelatedLink, MapMarker, CreatureClassification, CreatureDangerLevel, LoreMeta, LoreFieldNote, Skill, Feature } from "@/types";
+import { Pencil, Trash2, Plus, X, Save, Upload, Link as LinkIcon, Image, Video, File as FileIcon, Calendar, LayoutDashboard, RotateCcw, Star, CheckCircle2, FilePlus, RefreshCw, Loader2, ChevronDown } from "lucide-react";
 import RestrictedMarkerTool from "@/components/RestrictedMarkerTool";
 import NewsManagementSection from "@/components/NewsManagementSection";
 import { isDesktopApp } from "@/services/desktop/runtime";
 import CommandCenterSelectionPanel from "@/components/CommandCenterSelectionPanel";
 import MetadataEditor from "@/components/MetadataEditor";
-import { canAccessAuthorPanel, canEnterAuthorPanel } from "@/lib/pl";
+import { canAccessAuthorPanel, canEditWorldMap, canEnterAuthorPanel } from "@/lib/pl";
+import { ContentState } from "@/components/ContentState";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { showValidation } from "@/components/ui/validation-dialog";
@@ -41,6 +42,8 @@ import {
   normalizeCharacterStatsForEditor,
   normalizeCreatureStatsForEditor,
 } from "@/lib/statDetails";
+
+const MapStudio = lazy(() => import("@/pages/atlas/editor/MapStudio"));
 
 const dashTabs = ["projects", "lore", "gallery", "news", "homepage", "map"] as const;
 const loreSubs = ["characters", "places", "technology", "creatures", "events", "other"] as const;
@@ -680,6 +683,8 @@ export default function AuthorDashboard() {
   const [contentSaving, setContentSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [mapSaving, setMapSaving] = useState(false);
+  const [mapDirty, setMapDirty] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
   const [mapImageSaving, setMapImageSaving] = useState(false);
   const [ccSettings, setCcSettings] = useState<CommandCenterSettings>(() => getCommandCenterSettings());
   const [ccPresets, setCcPresets] = useState<CommandCenterPreset[]>([]);
@@ -910,7 +915,16 @@ export default function AuthorDashboard() {
 
   useEffect(() => {
     if (activeTab !== "map" || !canAccess("map")) return;
-    void getMapMarkers().then(setMapMarkers);
+    setMapReady(false);
+    getMapMarkers().then(
+      (markers) => {
+        setMapMarkers(markers);
+        setMapDirty(false);
+        setMapReady(true);
+      },
+      // Saving replaces every marker, so an empty list must never look editable.
+      () => toast({ title: "Map markers can't be loaded", description: "Reopen this tab to try again.", variant: "destructive" }),
+    );
     void getMapImageRemote().then(setMapImageUrl);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, personnelLevel, role, track]);
@@ -1567,12 +1581,13 @@ export default function AuthorDashboard() {
     });
   };
 
-  const persistMapMarkers = async (markers: MapMarker[], successTitle = "Map markers saved") => {
+  const persistMapMarkers = async (markers: MapMarker[]) => {
     setMapSaving(true);
     try {
       await saveMapMarkers(markers);
       window.dispatchEvent(new CustomEvent("morneven:map-changed"));
-      toast({ title: successTitle });
+      setMapDirty(false);
+      toast({ title: "Map markers saved" });
     } catch (error) {
       toast({
         title: "Map marker save failed",
@@ -3003,97 +3018,55 @@ export default function AuthorDashboard() {
 
       {/* Map management */}
       {isMap && canAccess("map") && (
-        <div className="hud-border bg-card p-4 md:p-6 space-y-5">
-          <div className="flex items-center gap-2">
-            <MapIcon className="h-4 w-4 text-accent-orange" />
-            <h3 className="font-heading text-sm tracking-wider text-accent-orange uppercase">Interactive Map</h3>
-          </div>
-          <div className="mecha-line" />
-
-          <FileUploadField
-            label="Map Background Image (optional)"
-            value={mapImageUrl}
-            onChange={(url) => {
-              setMapImageUrl(url);
-              setMapImageSaving(true);
-              void setMapImageRemote(url)
-                .then(() => {
-                  toast({ title: "Map image updated" });
-                })
-                .catch((error) => {
-                  toast({
-                    title: "Map image update failed",
-                    description: error instanceof Error ? error.message : "Backend rejected the map image update.",
-                    variant: "destructive",
-                  });
-                })
-                .finally(() => {
-                  setMapImageSaving(false);
-                  window.dispatchEvent(new CustomEvent("morneven:map-changed"));
-                });
+        <Suspense fallback={<ContentState kind="loading" title="Opening the map editor" />}>
+          <MapStudio
+            canEditAtlas={canEditWorldMap(personnelLevel, role)}
+            markers={mapMarkers}
+            onChange={(markers) => {
+              setMapMarkers(markers);
+              setMapDirty(true);
             }}
-            accept="image/*"
-            folder="map"
+            onSave={() => { void persistMapMarkers(mapMarkers); }}
+            saving={mapSaving}
+            dirty={mapDirty}
+            ready={mapReady}
+            image={mapImageUrl}
+            imageField={
+              <>
+                <FileUploadField
+                  label="Map Background Image (optional)"
+                  value={mapImageUrl}
+                  onChange={(url) => {
+                    setMapImageUrl(url);
+                    setMapImageSaving(true);
+                    void setMapImageRemote(url)
+                      .then(() => {
+                        toast({ title: "Map image updated" });
+                      })
+                      .catch((error) => {
+                        toast({
+                          title: "Map image update failed",
+                          description: error instanceof Error ? error.message : "Backend rejected the map image update.",
+                          variant: "destructive",
+                        });
+                      })
+                      .finally(() => {
+                        setMapImageSaving(false);
+                        window.dispatchEvent(new CustomEvent("morneven:map-changed"));
+                      });
+                  }}
+                  accept="image/*"
+                  folder="map"
+                />
+                {mapImageSaving && (
+                  <p className="flex items-center gap-2 text-xs text-muted-foreground font-body">
+                    <Loader2 className="h-3 w-3 animate-spin" /> Saving map image...
+                  </p>
+                )}
+              </>
+            }
           />
-          {mapImageSaving && (
-            <p className="flex items-center gap-2 text-xs text-muted-foreground font-body">
-              <Loader2 className="h-3 w-3 animate-spin" /> Saving map image...
-            </p>
-          )}
-
-          <div className="flex items-center justify-between">
-            <p className={labelClass}>Markers ({mapMarkers.length})</p>
-            <button
-              onClick={() => {
-                const next = [...mapMarkers, { id: `mk-${Date.now()}`, name: "New Marker", status: "safe" as MapZoneStatus, x: 0.5, y: 0.5, description: "", loreLink: "" }];
-                setMapMarkers(next);
-                void persistMapMarkers(next, "Map marker added");
-              }}
-              disabled={mapSaving}
-              className="flex items-center gap-1 px-2 py-1 text-[10px] font-display tracking-wider text-primary border border-primary rounded-sm hover:bg-primary hover:text-primary-foreground transition-colors disabled:cursor-wait disabled:opacity-60"
-            >
-              {mapSaving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
-              ADD MARKER
-            </button>
-          </div>
-
-          <div className="space-y-3">
-            {mapMarkers.map((m, idx) => (
-              <div key={m.id} className="p-3 bg-muted/50 rounded-sm border border-border space-y-2">
-                <div className="grid gap-2 md:grid-cols-2">
-                  <input type="text" value={m.name} onChange={(e) => { const next = [...mapMarkers]; next[idx] = { ...m, name: e.target.value }; setMapMarkers(next); }} placeholder="Marker name" className="px-2 py-1 bg-background border border-border rounded-sm text-xs font-body text-foreground" />
-                  <select value={m.status} onChange={(e) => { const next = [...mapMarkers]; next[idx] = { ...m, status: e.target.value as MapZoneStatus }; setMapMarkers(next); }} className="px-2 py-1 bg-background border border-border rounded-sm text-xs font-body text-foreground">
-                    <option value="safe">Safe</option>
-                    <option value="caution">Caution</option>
-                    <option value="danger">Danger</option>
-                    <option value="restricted">Restricted</option>
-                    <option value="mission">Mission</option>
-                  </select>
-                  <label className="flex items-center gap-2 text-[10px] text-muted-foreground">X (0-1):
-                    <input type="number" min={0} max={1} step={0.01} value={m.x} onChange={(e) => { const next = [...mapMarkers]; next[idx] = { ...m, x: Number(e.target.value) }; setMapMarkers(next); }} className="flex-1 px-2 py-1 bg-background border border-border rounded-sm text-xs font-body text-foreground" />
-                  </label>
-                  <label className="flex items-center gap-2 text-[10px] text-muted-foreground">Y (0-1):
-                    <input type="number" min={0} max={1} step={0.01} value={m.y} onChange={(e) => { const next = [...mapMarkers]; next[idx] = { ...m, y: Number(e.target.value) }; setMapMarkers(next); }} className="flex-1 px-2 py-1 bg-background border border-border rounded-sm text-xs font-body text-foreground" />
-                  </label>
-                </div>
-                <input type="text" value={m.description} onChange={(e) => { const next = [...mapMarkers]; next[idx] = { ...m, description: e.target.value }; setMapMarkers(next); }} placeholder="Description" className="w-full px-2 py-1 bg-background border border-border rounded-sm text-xs font-body text-foreground" />
-                <input type="text" value={m.loreLink || ""} onChange={(e) => { const next = [...mapMarkers]; next[idx] = { ...m, loreLink: e.target.value }; setMapMarkers(next); }} placeholder="Lore link (e.g. /lore/places/place-001)" className="w-full px-2 py-1 bg-background border border-border rounded-sm text-xs font-body text-foreground" />
-                <div className="flex justify-end">
-                  <button onClick={() => { const next = mapMarkers.filter((_, i) => i !== idx); setMapMarkers(next); void persistMapMarkers(next, "Map marker removed"); }} disabled={mapSaving} className="text-muted-foreground hover:text-destructive disabled:cursor-wait disabled:opacity-60">
-                    {mapSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex justify-end">
-            <button onClick={() => { void persistMapMarkers(mapMarkers); }} disabled={mapSaving} className="flex items-center gap-1 px-4 py-2 text-xs font-display tracking-wider bg-primary text-primary-foreground rounded-sm hover:opacity-90 transition-opacity disabled:cursor-wait disabled:opacity-60">
-              {mapSaving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
-              {mapSaving ? "SAVING..." : "SAVE MARKERS"}
-            </button>
-          </div>
-        </div>
+        </Suspense>
       )}
 
       {/* Items List */}

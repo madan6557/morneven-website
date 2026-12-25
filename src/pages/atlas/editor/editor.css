@@ -1,0 +1,354 @@
+.gem.gem-editor {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--c-line);
+  background: var(--c-card);
+  height: clamp(560px, calc(100dvh - 290px), 1200px);
+}
+.gem.gem-editor[data-full] {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  height: auto;
+  border: 0;
+}
+.gem-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--c-line);
+}
+.gem-toolset {
+  display: flex;
+  gap: 4px;
+}
+.gem-end {
+  margin-left: auto;
+}
+.gem .gem-action {
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0 10px;
+  gap: 6px;
+  font-size: 12.5px;
+  background: var(--c-card);
+  border: 1px solid var(--c-line);
+  border-radius: 4px;
+}
+.gem .gem-action[hidden] {
+  display: none;
+}
+.gem .gem-action[aria-pressed="true"],
+.gem .gem-publish:not(:disabled) {
+  color: var(--c-on-primary);
+  background: var(--c-primary);
+  border-color: var(--c-primary);
+}
+.gem .gem-publish:not(:disabled):hover {
+  background: color-mix(in srgb, var(--c-primary) 88%, var(--c-fg));
+}
+.gem .gem-danger {
+  color: color-mix(in srgb, hsl(0 74% 52%) 72%, var(--c-fg));
+}
+.gem-bench {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr) 292px;
+}
+.gem-layers,
+.gem-side {
+  overflow: auto;
+  min-height: 0;
+}
+.gem-layers {
+  border-right: 1px solid var(--c-line);
+}
+.gem-side {
+  border-left: 1px solid var(--c-line);
+  padding: 14px;
+}
+.gem-layers .gem-search {
+  width: auto;
+  margin: 10px;
+}
+.gem-layers section {
+  border-top: 1px solid var(--c-line);
+}
+.gem-layers header {
+  display: flex;
+}
+.gem-layers header button {
+  min-height: 40px;
+  padding: 0 12px;
+  font:
+    600 14px Rajdhani,
+    sans-serif;
+  letter-spacing: 0.03em;
+}
+.gem-layers header button:first-child {
+  flex: 1;
+  justify-content: flex-start;
+}
+.gem-layers header button:first-child svg {
+  width: 13px;
+  transition: rotate 0.15s;
+}
+.gem-layers header button[aria-expanded="true"] svg {
+  rotate: 90deg;
+}
+.gem-layers header small {
+  margin-left: auto;
+}
+.gem-layers li button {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 12px 4px 34px;
+  justify-content: space-between;
+  font-size: 12.5px;
+  text-align: left;
+}
+.gem-layers li button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gem-layers li button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--c-primary) 18%, transparent);
+  box-shadow: inset 3px 0 var(--c-primary);
+}
+.gem-layers li i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  rotate: 45deg;
+  background: var(--c-orange);
+}
+.gem-more {
+  padding: 6px 12px 10px 34px;
+  font-size: 12px;
+  color: var(--c-quiet);
+}
+
+.gem-inspector,
+.gem-empty {
+  display: grid;
+  gap: 12px;
+}
+.gem-empty h3 {
+  font:
+    600 16px Rajdhani,
+    sans-serif;
+}
+.gem-empty p,
+.gem-inspector .gem-note {
+  font-size: 12.5px;
+  color: var(--c-quiet);
+}
+.gem-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.gem-field > span:first-child {
+  font:
+    600 12.5px Rajdhani,
+    sans-serif;
+  letter-spacing: 0.04em;
+  color: var(--c-quiet);
+}
+.gem-field em {
+  font-size: 12px;
+  font-style: normal;
+  color: var(--c-quiet);
+}
+.gem-field :is(input:not([type="range"]), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 9px;
+  font-size: 13px;
+  color: var(--c-fg);
+  background: var(--c-bg);
+  border: 1px solid var(--c-line);
+  border-radius: 4px;
+}
+.gem-field textarea {
+  resize: vertical;
+}
+.gem-field [aria-invalid="true"] {
+  border-color: hsl(0 74% 52%) !important;
+}
+.gem-field input[type="range"] {
+  accent-color: var(--c-primary);
+}
+.gem-field .gem-code {
+  font:
+    12px/1.5 ui-monospace,
+    Consolas,
+    monospace;
+}
+.gem-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.gem-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gem .gem-wide {
+  width: 100%;
+}
+.gem-inspector details {
+  border-block: 1px solid var(--c-line);
+  padding-block: 10px;
+}
+.gem-inspector details[open] summary {
+  margin-bottom: 10px;
+}
+.gem-inspector summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+.gem-inspector details .gem-action {
+  width: 100%;
+  margin-top: 8px;
+  justify-content: center;
+}
+.gem-error {
+  font-size: 12.5px;
+  color: color-mix(in srgb, hsl(0 74% 52%) 72%, var(--c-fg));
+}
+
+/* Canvas */
+.gem-editor-scene {
+  min-height: 0;
+}
+.gem-editor-scene:is([data-tool="island"], [data-tool="lake"], [data-tool="site"], [data-tool="label"]) .gem-chart {
+  cursor: crosshair;
+}
+.gem-editor-scene .gem-mapkey {
+  padding-right: 64px;
+  text-transform: none;
+}
+.gem-readout {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.gem-outline {
+  fill: color-mix(in srgb, var(--c-primary) 16%, transparent);
+  fill-rule: evenodd;
+  stroke: var(--c-strong);
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.gem-frame > :is(rect:not([data-handle]), line) {
+  fill: none;
+  stroke: var(--c-strong);
+  stroke-dasharray: 4 4;
+  pointer-events: none;
+}
+.gem-frame [data-handle],
+.gem-vertices circle:not(.gem-pin-hit) {
+  fill: var(--c-card);
+  stroke: var(--c-strong);
+  stroke-width: 2;
+}
+.gem-frame .nwse {
+  cursor: nwse-resize;
+}
+.gem-frame .nesw {
+  cursor: nesw-resize;
+}
+.gem-vertices [data-handle] {
+  cursor: move;
+}
+.gem-vertices circle[data-chosen] {
+  fill: var(--c-primary);
+}
+.gem-vertices path {
+  stroke: var(--c-strong);
+  stroke-width: 1.6;
+}
+.gem-edit-label {
+  cursor: move;
+}
+.gem-edit-label .gem-label {
+  pointer-events: all;
+}
+.gem-edit-label[data-chosen] .gem-label {
+  fill: var(--c-strong);
+  text-decoration: underline;
+}
+.gem-edit-route {
+  cursor: pointer;
+}
+.gem-route-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+  pointer-events: stroke;
+}
+.gem-route {
+  pointer-events: stroke;
+}
+.gem-route[data-chosen] {
+  stroke: var(--c-strong);
+  stroke-width: 3;
+}
+.gem-sketch {
+  pointer-events: none;
+}
+.gem-sketch path {
+  fill: color-mix(in srgb, var(--c-primary) 26%, transparent);
+  stroke: var(--c-strong);
+  stroke-width: 2;
+}
+.gem-sketch circle {
+  fill: var(--c-card);
+  stroke: var(--c-strong);
+  stroke-width: 2;
+}
+.gem-hint-text {
+  font:
+    600 13px Rajdhani,
+    sans-serif;
+  fill: var(--c-strong);
+  pointer-events: none;
+}
+@media (max-width: 1100px) {
+  .gem.gem-editor {
+    height: auto;
+  }
+  .gem.gem-editor[data-full] {
+    overflow: auto;
+  }
+  .gem-bench {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: clamp(360px, 60dvh, 640px) auto auto;
+  }
+  .gem-editor-scene {
+    order: -1;
+  }
+  .gem-side {
+    order: -1;
+    border: 0;
+    border-block: 1px solid var(--c-line);
+  }
+  .gem-layers {
+    border: 0;
+  }
+  .gem .gem-action {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .gem-mapkey > span:first-child {
+    max-width: 60%;
+  }
+}

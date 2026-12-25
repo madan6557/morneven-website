@@ -13,6 +13,12 @@ export interface Site {
   goods?: string;
   council?: string;
 }
+export interface Route {
+  id: string;
+  a: string;
+  b: string;
+  mode: string;
+}
 export interface RegionStats {
   population: number;
   food: number;
@@ -68,7 +74,7 @@ export interface Atlas {
   }[];
   months: Record<string, string>;
   days: Record<string, string>;
-  routes: { id: string; a: string; b: string; mode: string }[];
+  routes: Route[];
 }
 export interface Pulse {
   tick: number;
