@@ -6,11 +6,11 @@ import { AuthorRoute } from "@/components/AuthorRoute";
 import type { Project } from "@/types";
 
 function RegisterProbe() {
-  const { register, username } = useAuth();
+  const { login, username } = useAuth();
 
   return (
     <div>
-      <button onClick={() => register("personel@test.com", "secret123456", "ChosenName")}>register</button>
+      <button onClick={() => login("personel@test.com", "secret123456")}>sign in</button>
       <span data-testid="username">{username}</span>
     </div>
   );
@@ -35,14 +35,14 @@ function installApiMock() {
     const method = init?.method ?? "GET";
     const payload = init?.body ? JSON.parse(String(init.body)) : {};
 
-    if (path === "/auth/register" && method === "POST") {
+    if (path === "/auth/login" && method === "POST") {
       return jsonResponse({
         token: "test-token",
         refreshToken: "test-refresh-token",
         user: {
           id: "user-1",
           email: payload.email,
-          username: payload.username,
+          username: "ChosenName",
           role: "personel",
           level: 1,
           track: "executive",
@@ -79,14 +79,14 @@ afterEach(() => {
 
 describe("author panel auth flow", () => {
 
-  it("uses typed username during register", async () => {
+  it("uses the account's username after signing in", async () => {
     render(
       <AuthProvider>
         <RegisterProbe />
       </AuthProvider>
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "register" }));
+    fireEvent.click(screen.getByRole("button", { name: "sign in" }));
 
     await waitFor(() => expect(screen.getByTestId("username")).toHaveTextContent("ChosenName"));
   });
