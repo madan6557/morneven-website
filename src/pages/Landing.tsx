@@ -120,8 +120,9 @@ export default function Landing() {
           <section id="about" className="scroll-mt-32 border-t border-border py-10 sm:py-14 md:scroll-mt-20">
             <h2 className="mb-4 font-display text-xl font-semibold sm:text-2xl">About the institute</h2>
             <p className="max-w-[66ch] leading-relaxed text-muted-foreground">
-              Founded after the Great Convergence, the institute is led by Jewerlians. They work
-              with Humans and Demi-humans to develop technology for peace and study Gemora’s ancient history.
+              The Final Resonance ended the old world. Five years later, survivors and Jewerlians founded
+              the institute together. Humans, Jewerlians, and Demi-humans still lead it side by side, to
+              develop technology for peace and to keep the history of Gemora.
             </p>
           </section>
 

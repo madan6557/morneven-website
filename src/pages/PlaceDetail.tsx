@@ -11,11 +11,12 @@ import {
   deletePlaceDiscussionReply,
 } from "@/services/api";
 import type { Place, DiscussionComment, DiscussionMention } from "@/types";
-import { ArrowLeft, Map, FileText, Info } from "lucide-react";
+import { ArrowLeft, Map, FileText, Info, NotebookPen } from "lucide-react";
 import DiscussionSection from "@/components/DiscussionSection";
 import { SkillList } from "@/components/SkillCard";
 import RedactedBlock from "@/components/RedactedBlock";
 import LoreMetaPanel from "@/components/LoreMetaPanel";
+import LoreNotes, { hasLoreNotes } from "@/components/LoreNotes";
 import { AuthenticatedImage } from "@/components/AuthenticatedImage";
 import { useResolvedImageUrl } from "@/hooks/useResolvedImageUrl";
 import DocumentationViewer from "@/components/DocumentationViewer";
@@ -192,6 +193,11 @@ export default function PlaceDetail() {
             <TabsTrigger value="overview" className="text-[11px] font-heading tracking-wider uppercase">
               <FileText className="h-3 w-3 mr-1.5" /> Overview
             </TabsTrigger>
+            {hasLoreNotes(place) && (
+              <TabsTrigger value="notes" className="text-[11px] font-heading tracking-wider uppercase">
+                <NotebookPen className="h-3 w-3 mr-1.5" /> Notes
+              </TabsTrigger>
+            )}
             <TabsTrigger value="metadata" className="text-[11px] font-heading tracking-wider uppercase">
               <Info className="h-3 w-3 mr-1.5" /> Metadata
             </TabsTrigger>
@@ -207,6 +213,9 @@ export default function PlaceDetail() {
               <h2 className="font-heading text-lg tracking-wider text-foreground uppercase">Overview</h2>
               <RedactedBlock fullDesc={place.fullDesc} paragraphClass="text-sm font-body text-foreground/80 leading-relaxed hyphens-auto whitespace-pre-line" />
             </DetailAdaptiveSection>
+          </TabsContent>
+          <TabsContent value="notes" className="mt-6">
+            <LoreNotes item={place} />
           </TabsContent>
           <TabsContent value="metadata" className="mt-6">
             <LoreMetaPanel meta={place.meta} fallbackCreator={place.contributor} />

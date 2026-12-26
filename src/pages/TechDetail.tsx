@@ -11,11 +11,12 @@ import {
   deleteTechDiscussionReply,
 } from "@/services/api";
 import type { Technology, DiscussionComment, DiscussionMention } from "@/types";
-import { ArrowLeft, FileText, Info } from "lucide-react";
+import { ArrowLeft, FileText, Info, NotebookPen } from "lucide-react";
 import DiscussionSection from "@/components/DiscussionSection";
 import { SkillList } from "@/components/SkillCard";
 import RedactedBlock from "@/components/RedactedBlock";
 import LoreMetaPanel from "@/components/LoreMetaPanel";
+import LoreNotes, { hasLoreNotes } from "@/components/LoreNotes";
 import { AuthenticatedImage } from "@/components/AuthenticatedImage";
 import { useResolvedImageUrl } from "@/hooks/useResolvedImageUrl";
 import DocumentationViewer from "@/components/DocumentationViewer";
@@ -172,6 +173,11 @@ export default function TechDetail() {
             <TabsTrigger value="overview" className="text-[11px] font-heading tracking-wider uppercase">
               <FileText className="h-3 w-3 mr-1.5" /> Specifications
             </TabsTrigger>
+            {hasLoreNotes(tech) && (
+              <TabsTrigger value="notes" className="text-[11px] font-heading tracking-wider uppercase">
+                <NotebookPen className="h-3 w-3 mr-1.5" /> Notes
+              </TabsTrigger>
+            )}
             <TabsTrigger value="metadata" className="text-[11px] font-heading tracking-wider uppercase">
               <Info className="h-3 w-3 mr-1.5" /> Metadata
             </TabsTrigger>
@@ -187,6 +193,9 @@ export default function TechDetail() {
               <h2 className="font-heading text-lg tracking-wider text-foreground uppercase">Technical Specifications</h2>
               <RedactedBlock fullDesc={tech.fullDesc} paragraphClass="text-sm font-body text-foreground/80 leading-relaxed hyphens-auto whitespace-pre-line" />
             </DetailAdaptiveSection>
+          </TabsContent>
+          <TabsContent value="notes" className="mt-6">
+            <LoreNotes item={tech} />
           </TabsContent>
           <TabsContent value="metadata" className="mt-6">
             <LoreMetaPanel meta={tech.meta} fallbackCreator={tech.contributor} />
