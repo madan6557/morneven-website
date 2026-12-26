@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, lazy, Suspense } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   ArrowUpRight,
   BookOpen,
@@ -27,9 +27,12 @@ import {
   localDate,
   number,
   pad,
+  readAtlasContext,
   readFile,
+  EMPTY_ATLAS_CONTEXT,
+  emptyRegionDossier,
 } from "./atlas/model";
-import type { Atlas, Archive, Pulse, Site } from "./atlas/model";
+import type { Atlas, Archive, AtlasContextPayload, Pulse, Site } from "./atlas/model";
 import "./atlas/atlas.css";
 const SurveyMap = lazy(() => import("./SurveyMap"));
 const tabs = [
@@ -82,7 +85,9 @@ export default function MapPage({
   archiveFiles,
   canEdit = false,
 }: { archiveFiles?: Bundle; canEdit?: boolean } = {}) {
+  const [searchParams] = useSearchParams();
   const [bundle, load] = useState<Bundle>(archiveFiles);
+  const [context, setContext] = useState<AtlasContextPayload>(EMPTY_ATLAS_CONTEXT);
   const [edits, setEdits] = useState<MapEdits>(noEdits);
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
@@ -92,12 +97,27 @@ export default function MapPage({
   const [now, clock] = useState(Date.now);
   const [index, chooseYear] = useState(50);
   const [history, archiveMode] = useState(false);
-  const [selected, pick] = useState("lira");
-  const [focus, locate] = useState(0);
-  const [layer, filter] = useState("all");
+  const [selected, pick] = useState(() => searchParams.get("site") || "lira");
+  const [focus, locate] = useState(() => (searchParams.get("site") ? 1 : 0));
+  const [layer, filter] = useState(() => searchParams.get("layer") || "all");
   const [query, search] = useState("");
   const [open, expand] = useState(false);
   const [month, selectMonth] = useState(10);
+  useEffect(() => {
+    if (archiveFiles) return;
+    const ac = new AbortController();
+    const loadCtx = () => {
+      void readAtlasContext(getApiBaseUrl(), ac.signal).then((ctx) => {
+        if (!ac.signal.aborted) setContext(ctx);
+      });
+    };
+    loadCtx();
+    window.addEventListener("morneven:map-changed", loadCtx);
+    return () => {
+      window.removeEventListener("morneven:map-changed", loadCtx);
+      ac.abort();
+    };
+  }, [attempt, archiveFiles]);
   useEffect(() => {
     if (archiveFiles) return;
     const ac = new AbortController();
@@ -822,6 +842,94 @@ export default function MapPage({
                       )}
                     </article>
                   ) : null}
+                  {(() => {
+                    if (archiveFiles) return null;
+                    const dossier = context.regions[site.id] ?? emptyRegionDossier();
+                    const totalLinked =
+                      dossier.facilities.length +
+                      dossier.projects.length +
+                      dossier.characters.length +
+                      dossier.creatures.length +
+                      dossier.technology.length +
+                      dossier.events.length +
+                      dossier.news.length;
+                    if (totalLinked === 0) return null;
+                    return (
+                      <details open>
+                        <summary>Morneven Regional Dossier · {totalLinked}</summary>
+                        {dossier.facilities.length > 0 && (
+                          <div className="space-y-1 py-1">
+                            <small>Sub-facilities ({dossier.facilities.length})</small>
+                            {dossier.facilities.map((f) => (
+                              <Link key={f.id} className="gem-jump" to={f.url}>
+                                {f.name} <ArrowUpRight />
+                              </Link>
+                            ))}
+                          </div>
+                        )}
+                        {dossier.projects.length > 0 && (
+                          <div className="space-y-1 py-1">
+                            <small>Redevelopment Projects ({dossier.projects.length})</small>
+                            {dossier.projects.map((p) => (
+                              <Link key={p.id} className="gem-jump" to={p.url}>
+                                {p.name} <ArrowUpRight />
+                              </Link>
+                            ))}
+                          </div>
+                        )}
+                        {dossier.characters.length > 0 && (
+                          <div className="space-y-1 py-1">
+                            <small>Personnel &amp; Figures ({dossier.characters.length})</small>
+                            {dossier.characters.map((c) => (
+                              <Link key={c.id} className="gem-jump" to={c.url}>
+                                {c.name} <ArrowUpRight />
+                              </Link>
+                            ))}
+                          </div>
+                        )}
+                        {dossier.creatures.length > 0 && (
+                          <div className="space-y-1 py-1">
+                            <small>Fauna &amp; Anomalies ({dossier.creatures.length})</small>
+                            {dossier.creatures.map((c) => (
+                              <Link key={c.id} className="gem-jump" to={c.url}>
+                                {c.name} <ArrowUpRight />
+                              </Link>
+                            ))}
+                          </div>
+                        )}
+                        {dossier.technology.length > 0 && (
+                          <div className="space-y-1 py-1">
+                            <small>Deployed Technology ({dossier.technology.length})</small>
+                            {dossier.technology.map((t) => (
+                              <Link key={t.id} className="gem-jump" to={t.url}>
+                                {t.name} <ArrowUpRight />
+                              </Link>
+                            ))}
+                          </div>
+                        )}
+                        {dossier.events.length > 0 && (
+                          <div className="space-y-1 py-1">
+                            <small>Chronicle Events ({dossier.events.length})</small>
+                            {dossier.events.slice(0, 6).map((ev) => (
+                              <Link key={ev.id} className="gem-jump" to={ev.url}>
+                                {ev.name} <ArrowUpRight />
+                              </Link>
+                            ))}
+                          </div>
+                        )}
+                        {dossier.news.length > 0 && (
+                          <div className="space-y-1 py-1">
+                            <small>Regional Briefings ({dossier.news.length})</small>
+                            {dossier.news.slice(0, 5).map((n) => (
+                              <Link key={n.id} className="gem-jump" to={n.url}>
+                                {n.name} <ArrowUpRight />
+                              </Link>
+                            ))}
+                          </div>
+                        )}
+                      </details>
+                    );
+                  })()}
                   {!archiveFiles && wiki[site.id] && (
                     <Link className="gem-jump" to={"/lore/" + wiki[site.id]}>
                       Open lore entry <ArrowUpRight />

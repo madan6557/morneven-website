@@ -10,6 +10,7 @@ import type { PageInfo } from "@/services/pagination";
 import type { NewsItem, NewsAttachment } from "@/types";
 import { Pencil, Trash2, Plus, X, Save, Calendar, Image, Video, Link as LinkIcon, FileText, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { readFile, type Atlas } from "@/pages/atlas/model";
 
 const inputClass =
   "w-full mt-1 px-3 py-2 bg-background border border-border rounded-sm text-sm font-body text-foreground focus:outline-none focus:ring-1 focus:ring-primary";
@@ -46,10 +47,18 @@ export default function NewsManagementSection() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [editing, setEditing] = useState<EditState | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [atlasSites, setAtlasSites] = useState<Atlas["sites"]>([]);
   const editFormRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     void load(true);
+    const ac = new AbortController();
+    void readFile<Atlas>("atlas", ac.signal)
+      .then((atlas) => {
+        if (!ac.signal.aborted) setAtlasSites(atlas.sites);
+      })
+      .catch(() => {});
+    return () => ac.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -237,6 +246,41 @@ export default function NewsManagementSection() {
               <label htmlFor="news-has-detail" className="text-sm font-body text-foreground cursor-pointer">
                 Enable detail page (allows body and attachments)
               </label>
+            </div>
+
+            <div className="md:col-span-2">
+              <label htmlFor="news-region-link" className={labelClass}>Atlas Region Link (optional)</label>
+              <select
+                id="news-region-link"
+                value={(() => {
+                  const found = editing.attachments.find((a) => a.type === "link" && /\/map\?site=([a-z0-9_-]+)/i.test(a.url));
+                  const match = found?.url.match(/\/map\?site=([a-z0-9_-]+)/i);
+                  return match ? match[1] : "";
+                })()}
+                onChange={(e) => {
+                  const regionId = e.target.value;
+                  const filtered = editing.attachments.filter((a) => !(a.type === "link" && /\/map\?site=([a-z0-9_-]+)/i.test(a.url)));
+                  if (!regionId) {
+                    setEditing({ ...editing, attachments: filtered });
+                    return;
+                  }
+                  const siteName = atlasSites.find((s) => s.id === regionId)?.name ?? regionId;
+                  setEditing({
+                    ...editing,
+                    hasDetail: true,
+                    attachments: [
+                      ...filtered,
+                      { type: "link", url: `/map?site=${regionId}`, caption: `Open ${siteName} on Gemora Atlas` },
+                    ],
+                  });
+                }}
+                className={inputClass}
+              >
+                <option value="">None (global briefing)</option>
+                {atlasSites.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name} ({s.id})</option>
+                ))}
+              </select>
             </div>
           </div>
 

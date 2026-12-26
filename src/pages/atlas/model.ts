@@ -104,6 +104,109 @@ export interface Pulse {
   events: { target: string; message: string; date: string }[];
   routes: { id: string; active: boolean; status: string }[];
 }
+export interface AtlasContextRef {
+  id: string;
+  name: string;
+  kind: string;
+  subtitle?: string;
+  status?: string;
+  dangerLevel?: number;
+  url: string;
+}
+
+export interface AtlasRegionDossier {
+  place: AtlasContextRef | null;
+  facilities: AtlasContextRef[];
+  projects: AtlasContextRef[];
+  characters: AtlasContextRef[];
+  creatures: AtlasContextRef[];
+  technology: AtlasContextRef[];
+  events: AtlasContextRef[];
+  news: AtlasContextRef[];
+}
+
+export interface AtlasContextMarker {
+  id: string;
+  name: string;
+  status: "safe" | "caution" | "danger" | "restricted" | "mission";
+  x: number;
+  y: number;
+  description: string;
+  loreLink?: string | null;
+}
+
+export interface AtlasContextPayload {
+  regions: Record<string, AtlasRegionDossier>;
+  markers: AtlasContextMarker[];
+  sync?: {
+    lastSyncAt: string | null;
+    lastTick: number | null;
+    lastError: string | null;
+    syncedNewsCount: number;
+    syncedEventsCount: number;
+    pulseConfigured: boolean;
+    adminWriteEnabled: boolean;
+  };
+}
+
+export const EMPTY_ATLAS_CONTEXT: AtlasContextPayload = {
+  regions: {},
+  markers: [],
+};
+
+export const COMPACT_LABELS: Record<string, string> = {
+  central: "Charter Settlements",
+  tide: "Tideway Compact",
+  grove: "Canopy Councils",
+  relay: "Long Relay",
+  kiln: "Kiln Assemblies",
+};
+
+export function emptyRegionDossier(): AtlasRegionDossier {
+  return {
+    place: null,
+    facilities: [],
+    projects: [],
+    characters: [],
+    creatures: [],
+    technology: [],
+    events: [],
+    news: [],
+  };
+}
+
+export function normalizeAtlasContext(raw: unknown): AtlasContextPayload {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return EMPTY_ATLAS_CONTEXT;
+  const unwrapped =
+    "data" in raw && (raw as { data?: unknown }).data && typeof (raw as { data?: unknown }).data === "object"
+      ? (raw as { data: Record<string, unknown> }).data
+      : (raw as Record<string, unknown>);
+  if (!unwrapped || typeof unwrapped !== "object" || Array.isArray(unwrapped)) return EMPTY_ATLAS_CONTEXT;
+  const regions =
+    unwrapped.regions && typeof unwrapped.regions === "object" && !Array.isArray(unwrapped.regions)
+      ? (unwrapped.regions as Record<string, AtlasRegionDossier>)
+      : {};
+  const markers = Array.isArray(unwrapped.markers) ? (unwrapped.markers as AtlasContextMarker[]) : [];
+  const sync =
+    unwrapped.sync && typeof unwrapped.sync === "object"
+      ? (unwrapped.sync as AtlasContextPayload["sync"])
+      : undefined;
+  return { regions, markers, sync };
+}
+
+export async function readAtlasContext(apiBaseUrl: string, signal: AbortSignal): Promise<AtlasContextPayload> {
+  try {
+    const r = await fetch(`${apiBaseUrl}/map/context`, {
+      signal,
+      credentials: "include",
+    });
+    if (!r.ok) return EMPTY_ATLAS_CONTEXT;
+    return normalizeAtlasContext(await r.json());
+  } catch {
+    return EMPTY_ATLAS_CONTEXT;
+  }
+}
+
 export const DAY = 26 * 3600000;
 export const pad = (n: number) => String(n).padStart(2, "0");
 export const number = (n: number) => Math.round(n).toLocaleString("en-US");

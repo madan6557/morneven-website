@@ -23,6 +23,7 @@ import DocumentationViewer from "@/components/DocumentationViewer";
 import { LoreEngagementBar } from "@/components/LoreEngagementBar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DetailAdaptiveSection } from "@/components/DetailAdaptiveSection";
+import { RegionLinkBadges } from "@/components/RegionMiniAtlas";
 
 export default function EventDetail() {
   const { id } = useParams<{ id: string }>();
@@ -144,6 +145,12 @@ export default function EventDetail() {
 
       <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 md:p-8 space-y-8">
         <div className="mecha-line" />
+
+        <RegionLinkBadges
+          regionId={item.regionId}
+          regionIds={item.regionIds}
+          compactId={item.compactId}
+        />
 
         {/* Metadata strip */}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

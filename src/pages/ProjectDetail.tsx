@@ -24,6 +24,7 @@ import { AuthenticatedImage } from "@/components/AuthenticatedImage";
 import { useResolvedImageUrl } from "@/hooks/useResolvedImageUrl";
 import DocumentationViewer from "@/components/DocumentationViewer";
 import { DetailAdaptiveSection } from "@/components/DetailAdaptiveSection";
+import { RegionLinkBadges } from "@/components/RegionMiniAtlas";
 
 export default function ProjectDetail() {
   const { id } = useParams<{ id: string }>();
@@ -154,6 +155,16 @@ export default function ProjectDetail() {
 
       <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 md:p-8 space-y-8">
         <div className="mecha-line" />
+
+        {(() => {
+          const rawMeta = (project.meta ?? {}) as Record<string, unknown>;
+          const regionId = project.regionId ?? (typeof rawMeta.regionId === "string" ? rawMeta.regionId : undefined);
+          const regionIds =
+            project.regionIds ??
+            (Array.isArray(rawMeta.regionIds) ? rawMeta.regionIds.filter((v): v is string => typeof v === "string") : undefined);
+          const compactId = project.compactId ?? (typeof rawMeta.compactId === "string" ? rawMeta.compactId : undefined);
+          return <RegionLinkBadges regionId={regionId} regionIds={regionIds} compactId={compactId} />;
+        })()}
 
         <ProjectPublications project={project} />
         <Tabs defaultValue="overview" className="w-full">

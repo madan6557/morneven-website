@@ -25,6 +25,8 @@ import NewsManagementSection from "@/components/NewsManagementSection";
 import { isDesktopApp } from "@/services/desktop/runtime";
 import CommandCenterSelectionPanel from "@/components/CommandCenterSelectionPanel";
 import MetadataEditor from "@/components/MetadataEditor";
+import WorldPulseAdminPanel from "@/components/WorldPulseAdminPanel";
+import { COMPACT_LABELS, readFile, type Atlas } from "@/pages/atlas/model";
 import { canAccessAuthorPanel, canEditWorldMap, canEnterAuthorPanel } from "@/lib/pl";
 import { ContentState } from "@/components/ContentState";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -162,6 +164,12 @@ type EditableState = {
   uploadedBy?: string;
   // Production-credit metadata (all lore + projects).
   meta?: LoreMeta;
+  // Gemora Atlas region bindings (stored in JSONB metadata / Project.meta).
+  regionId?: string;
+  regionIds?: string[];
+  compactId?: string;
+  routeIds?: string[];
+  isFacility?: boolean;
 };
 
 function EditorSection({
@@ -675,6 +683,8 @@ export default function AuthorDashboard() {
   const [others, setOthers] = useState<OtherLore[]>([]);
   const [mapMarkers, setMapMarkers] = useState<MapMarker[]>([]);
   const [mapImageUrl, setMapImageUrl] = useState<string>("");
+  const [atlas, setAtlas] = useState<Atlas | null>(null);
+  const [secondaryRegionPick, setSecondaryRegionPick] = useState("");
   const [dashboardPageInfo, setDashboardPageInfo] = useState<PageInfo | null>(null);
   const [dashboardLoading, setDashboardLoading] = useState(false);
 
@@ -912,6 +922,16 @@ export default function AuthorDashboard() {
     void loadDashboardItems(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, loreSub, personnelLevel, role, track, username]);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    void readFile<Atlas>("atlas", ac.signal)
+      .then((atlasData) => {
+        if (!ac.signal.aborted) setAtlas(atlasData);
+      })
+      .catch(() => {});
+    return () => ac.abort();
+  }, []);
 
   useEffect(() => {
     if (activeTab !== "map" || !canAccess("map")) return;
@@ -1358,7 +1378,25 @@ export default function AuthorDashboard() {
 
     setContentSaving(true);
     try {
+      const normalizedRegionId = editing.regionId?.trim() || undefined;
+      const normalizedRegionIds = Array.from(
+        new Set([
+          ...(normalizedRegionId ? [normalizedRegionId] : []),
+          ...(editing.regionIds ?? []).map((r) => r.trim()).filter(Boolean),
+        ]),
+      );
+      const normalizedCompactId = editing.compactId?.trim() || undefined;
+
       if (session.tab === "projects") {
+        const nextMeta: Record<string, unknown> = { ...(editing.meta ?? {}) };
+        if (normalizedRegionId) nextMeta.regionId = normalizedRegionId;
+        else delete nextMeta.regionId;
+        if (normalizedRegionIds.length) nextMeta.regionIds = normalizedRegionIds;
+        else delete nextMeta.regionIds;
+        if (normalizedCompactId) nextMeta.compactId = normalizedCompactId;
+        else delete nextMeta.compactId;
+        if (editing.routeIds?.length) nextMeta.routeIds = editing.routeIds;
+
         const payload: Omit<Project, "id"> = {
           title: editing.title ?? "",
           status: (editing.status as Project["status"]) ?? "Planning",
@@ -1369,13 +1407,18 @@ export default function AuthorDashboard() {
           patches: editing.patches ?? [],
           docs: docsForSave(editing.docs),
           features: editing.features ?? [],
-          meta: editing.meta,
+          meta: nextMeta as LoreMeta,
         };
 
         if (session.creating) await createProject(payload);
         else if (editing.id) await updateProject(editing.id, payload);
         await loadDashboardItemsFor(session.tab, session.loreSub, true);
       } else if (session.tab === "lore") {
+        const regionBinding = {
+          regionId: normalizedRegionId ?? "",
+          regionIds: normalizedRegionIds,
+          compactId: normalizedCompactId ?? "",
+        };
         if (session.loreSub === "characters") {
           const normalizedStats = normalizeCharacterStatsForEditor(editing.stats as Partial<Character["stats"]>);
           const payload: Omit<Character, "id"> = {
@@ -1400,6 +1443,7 @@ export default function AuthorDashboard() {
             contributions: editing.contributions ?? [],
             skills: editing.skills ?? [],
             meta: editing.meta,
+            ...regionBinding,
           };
 
           if (session.creating) await createCharacter(payload);
@@ -1418,6 +1462,8 @@ export default function AuthorDashboard() {
             observations: editing.observations ?? [],
             features: editing.features ?? [],
             meta: editing.meta,
+            ...regionBinding,
+            isFacility: Boolean(editing.isFacility),
           };
 
           if (session.creating) await createPlace(payload);
@@ -1436,6 +1482,7 @@ export default function AuthorDashboard() {
             observations: editing.observations ?? [],
             features: editing.features ?? [],
             meta: editing.meta,
+            ...regionBinding,
           };
 
           if (session.creating) await createTech(payload);
@@ -1462,6 +1509,7 @@ export default function AuthorDashboard() {
             stats: normalizedStats,
             skills: editing.skills ?? [],
             meta: editing.meta,
+            ...regionBinding,
           };
 
           if (session.creating) await createCreature(payload);
@@ -1486,6 +1534,7 @@ export default function AuthorDashboard() {
             observations: editing.observations ?? [],
             features: editing.features ?? [],
             meta: editing.meta,
+            ...regionBinding,
           };
 
           if (session.creating) await createEvent(payload);
@@ -1504,6 +1553,7 @@ export default function AuthorDashboard() {
             observations: editing.observations ?? [],
             features: editing.features ?? [],
             meta: editing.meta,
+            ...regionBinding,
           };
 
           if (session.creating) await createOther(payload);
@@ -1736,8 +1786,13 @@ export default function AuthorDashboard() {
     const openExistingEditSession = () => {
       if (activeTab === "projects") {
         const project = item as Project;
+        const rawMeta = (project.meta ?? {}) as Record<string, unknown>;
         beginEditSession({
           ...project,
+          regionId: project.regionId ?? (typeof rawMeta.regionId === "string" ? rawMeta.regionId : undefined),
+          regionIds: project.regionIds ?? (Array.isArray(rawMeta.regionIds) ? rawMeta.regionIds.filter((v): v is string => typeof v === "string") : undefined),
+          compactId: project.compactId ?? (typeof rawMeta.compactId === "string" ? rawMeta.compactId : undefined),
+          routeIds: project.routeIds ?? (Array.isArray(rawMeta.routeIds) ? rawMeta.routeIds.filter((v): v is string => typeof v === "string") : undefined),
           docs: docsForEditor(project.docs ?? []),
           features: project.features ?? [],
           patches: project.patches ?? [],
@@ -2981,6 +3036,134 @@ export default function AuthorDashboard() {
             </EditorSection>
           )}
 
+          {/* Gemora Atlas region bindings (projects + lore) */}
+          {!isGallery && (
+            <EditorSection
+              title="Gemora Region Binding"
+              description="Link this record to World Atlas regions and compacts so it surfaces in the regional dossier."
+              badge={editing.regionId || (editing.regionIds?.length ? `${editing.regionIds.length} regions` : undefined)}
+            >
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="editor-region-id" className={labelClass}>Primary Atlas Region</label>
+                  <select
+                    id="editor-region-id"
+                    value={editing.regionId || ""}
+                    onChange={(e) => {
+                      const nextPrimary = e.target.value || undefined;
+                      const currentIds = editing.regionIds ?? [];
+                      const nextIds = nextPrimary
+                        ? Array.from(new Set([nextPrimary, ...currentIds]))
+                        : currentIds;
+                      setEditing({ ...editing, regionId: nextPrimary, regionIds: nextIds.length ? nextIds : undefined });
+                    }}
+                    className={inputClass}
+                  >
+                    <option value="">None (unlinked)</option>
+                    {(atlas?.sites ?? []).map((site) => (
+                      <option key={site.id} value={site.id}>
+                        {site.name} ({site.id})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="editor-compact-id" className={labelClass}>Regional Compact</label>
+                  <select
+                    id="editor-compact-id"
+                    value={editing.compactId || ""}
+                    onChange={(e) => setEditing({ ...editing, compactId: e.target.value || undefined })}
+                    className={inputClass}
+                  >
+                    <option value="">None</option>
+                    {Object.entries(COMPACT_LABELS).map(([key, label]) => (
+                      <option key={key} value={key}>{label} ({key})</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2 space-y-2">
+                  <label htmlFor="editor-secondary-region" className={labelClass}>Linked Regions</label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      id="editor-secondary-region"
+                      value={secondaryRegionPick}
+                      onChange={(e) => setSecondaryRegionPick(e.target.value)}
+                      className="flex-1 min-w-[200px] px-3 py-2 bg-background border border-border rounded-sm text-sm font-body text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                      <option value="">Select region to add...</option>
+                      {(atlas?.sites ?? []).map((site) => (
+                        <option key={site.id} value={site.id}>
+                          {site.name} ({site.id})
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!secondaryRegionPick) return;
+                        const nextIds = Array.from(new Set([...(editing.regionIds ?? []), secondaryRegionPick]));
+                        setEditing({
+                          ...editing,
+                          regionId: editing.regionId || secondaryRegionPick,
+                          regionIds: nextIds,
+                        });
+                        setSecondaryRegionPick("");
+                      }}
+                      className="inline-flex items-center gap-1 px-3 py-2 text-xs font-display tracking-wider uppercase border border-primary text-primary rounded-sm hover:bg-primary hover:text-primary-foreground transition-colors"
+                    >
+                      <Plus className="h-3 w-3" /> Add
+                    </button>
+                  </div>
+                  {(editing.regionIds ?? []).length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {(editing.regionIds ?? []).map((rid) => {
+                        const siteName = atlas?.sites.find((s) => s.id === rid)?.name ?? rid;
+                        return (
+                          <span
+                            key={rid}
+                            className="inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-body rounded-sm border border-border bg-background/70 text-foreground"
+                          >
+                            {siteName} ({rid})
+                            <button
+                              type="button"
+                              aria-label={`Remove region ${siteName}`}
+                              onClick={() => {
+                                const nextIds = (editing.regionIds ?? []).filter((id) => id !== rid);
+                                setEditing({
+                                  ...editing,
+                                  regionId: editing.regionId === rid ? nextIds[0] : editing.regionId,
+                                  regionIds: nextIds.length ? nextIds : undefined,
+                                });
+                              }}
+                              className="text-muted-foreground hover:text-destructive"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {isPlace && (
+                  <label htmlFor="editor-is-facility" className="sm:col-span-2 flex items-center gap-2 text-sm font-body text-foreground cursor-pointer">
+                    <input
+                      id="editor-is-facility"
+                      type="checkbox"
+                      checked={Boolean(editing.isFacility)}
+                      onChange={(e) => setEditing({ ...editing, isFacility: e.target.checked })}
+                      className="h-4 w-4 accent-primary"
+                    />
+                    Sub-facility (groups under its parent Atlas region dossier instead of replacing the main place card)
+                  </label>
+                )}
+              </div>
+            </EditorSection>
+          )}
+
           {/* Metadata editor (production credits) - for projects + lore. */}
           {!isGallery && (
             <EditorSection
@@ -3018,55 +3201,61 @@ export default function AuthorDashboard() {
 
       {/* Map management */}
       {isMap && canAccess("map") && (
-        <Suspense fallback={<ContentState kind="loading" title="Opening the map editor" />}>
-          <MapStudio
-            canEditAtlas={canEditWorldMap(personnelLevel, role)}
-            markers={mapMarkers}
-            onChange={(markers) => {
-              setMapMarkers(markers);
-              setMapDirty(true);
-            }}
-            onSave={() => { void persistMapMarkers(mapMarkers); }}
-            saving={mapSaving}
-            dirty={mapDirty}
-            ready={mapReady}
-            image={mapImageUrl}
-            imageField={
-              <>
-                <FileUploadField
-                  label="Map Background Image (optional)"
-                  value={mapImageUrl}
-                  onChange={(url) => {
-                    setMapImageUrl(url);
-                    setMapImageSaving(true);
-                    void setMapImageRemote(url)
-                      .then(() => {
-                        toast({ title: "Map image updated" });
-                      })
-                      .catch((error) => {
-                        toast({
-                          title: "Map image update failed",
-                          description: error instanceof Error ? error.message : "Backend rejected the map image update.",
-                          variant: "destructive",
+        <div className="space-y-6">
+          <Suspense fallback={<ContentState kind="loading" title="Opening the map editor" />}>
+            <MapStudio
+              canEditAtlas={canEditWorldMap(personnelLevel, role)}
+              markers={mapMarkers}
+              onChange={(markers) => {
+                setMapMarkers(markers);
+                setMapDirty(true);
+              }}
+              onSave={() => { void persistMapMarkers(mapMarkers); }}
+              saving={mapSaving}
+              dirty={mapDirty}
+              ready={mapReady}
+              image={mapImageUrl}
+              imageField={
+                <>
+                  <FileUploadField
+                    label="Map Background Image (optional)"
+                    value={mapImageUrl}
+                    onChange={(url) => {
+                      setMapImageUrl(url);
+                      setMapImageSaving(true);
+                      void setMapImageRemote(url)
+                        .then(() => {
+                          toast({ title: "Map image updated" });
+                        })
+                        .catch((error) => {
+                          toast({
+                            title: "Map image update failed",
+                            description: error instanceof Error ? error.message : "Backend rejected the map image update.",
+                            variant: "destructive",
+                          });
+                        })
+                        .finally(() => {
+                          setMapImageSaving(false);
+                          window.dispatchEvent(new CustomEvent("morneven:map-changed"));
                         });
-                      })
-                      .finally(() => {
-                        setMapImageSaving(false);
-                        window.dispatchEvent(new CustomEvent("morneven:map-changed"));
-                      });
-                  }}
-                  accept="image/*"
-                  folder="map"
-                />
-                {mapImageSaving && (
-                  <p className="flex items-center gap-2 text-xs text-muted-foreground font-body">
-                    <Loader2 className="h-3 w-3 animate-spin" /> Saving map image...
-                  </p>
-                )}
-              </>
-            }
-          />
-        </Suspense>
+                    }}
+                    accept="image/*"
+                    folder="map"
+                  />
+                  {mapImageSaving && (
+                    <p className="flex items-center gap-2 text-xs text-muted-foreground font-body">
+                      <Loader2 className="h-3 w-3 animate-spin" /> Saving map image...
+                    </p>
+                  )}
+                </>
+              }
+            />
+          </Suspense>
+
+          {(role === "author" || role === "admin" || personnelLevel >= 7) && (
+            <WorldPulseAdminPanel sites={atlas?.sites ?? []} />
+          )}
+        </div>
       )}
 
       {/* Items List */}

@@ -93,6 +93,10 @@ export interface Project {
   discussions?: DiscussionComment[];
   contributor?: string;
   meta?: LoreMeta;
+  regionId?: string;
+  regionIds?: string[];
+  compactId?: string;
+  routeIds?: string[];
 }
 
 export interface CharacterStats {
@@ -168,6 +172,9 @@ export interface Character {
   views?: number;
   stars?: number;
   viewerStarred?: boolean;
+  regionId?: string;
+  regionIds?: string[];
+  compactId?: string;
 }
 
 export type CreatureClassification =
@@ -243,6 +250,9 @@ export interface Creature {
   views?: number;
   stars?: number;
   viewerStarred?: boolean;
+  regionId?: string;
+  regionIds?: string[];
+  compactId?: string;
 }
 
 export interface OtherLore {
@@ -263,6 +273,9 @@ export interface OtherLore {
   views?: number;
   stars?: number;
   viewerStarred?: boolean;
+  regionId?: string;
+  regionIds?: string[];
+  compactId?: string;
 }
 
 export type EventCategory =
@@ -303,6 +316,10 @@ export interface LoreEvent {
   views?: number;
   stars?: number;
   viewerStarred?: boolean;
+  regionId?: string;
+  regionIds?: string[];
+  compactId?: string;
+  pulseEventId?: string;
 }
 
 export interface DiscussionMention {
@@ -346,6 +363,11 @@ export interface Place {
   views?: number;
   stars?: number;
   viewerStarred?: boolean;
+  regionId?: string;
+  regionIds?: string[];
+  compactId?: string;
+  routeIds?: string[];
+  isFacility?: boolean;
 }
 
 export interface Technology {
@@ -366,6 +388,9 @@ export interface Technology {
   views?: number;
   stars?: number;
   viewerStarred?: boolean;
+  regionId?: string;
+  regionIds?: string[];
+  compactId?: string;
 }
 
 export interface CommentReply {

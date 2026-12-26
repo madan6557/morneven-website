@@ -30,6 +30,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { AuthenticatedImage } from "@/components/AuthenticatedImage";
 import { averageScore, toCharacterPrimaryStats } from "@/lib/statDetails";
 import { ContentState } from "@/components/ContentState";
+import { WorldPulseWidget } from "@/components/WorldPulseWidget";
 
 const fadeUp = (delay: number) => ({
   initial: { opacity: 0, y: 20 },
@@ -188,6 +189,8 @@ export default function HomePage() {
           <StatCard icon={Image} label="Gallery Items" value={stats.totalGallery} color="bg-accent/20 text-accent-foreground" delay={0.2} />
         </div>
       )}
+
+      <WorldPulseWidget />
 
       {/* Main Grid */}
       {hasSnapshot && (settings.showProjects || settings.showNews) && (

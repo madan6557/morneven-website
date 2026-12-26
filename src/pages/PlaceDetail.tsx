@@ -23,12 +23,54 @@ import DocumentationViewer from "@/components/DocumentationViewer";
 import { LoreEngagementBar } from "@/components/LoreEngagementBar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DetailAdaptiveSection } from "@/components/DetailAdaptiveSection";
+import { RegionLinkBadges, RegionMiniAtlas } from "@/components/RegionMiniAtlas";
+
+const PLACE_TO_REGION: Record<string, string> = {
+  "place-001": "iron",
+  "place-002": "wastes",
+  "place-003": "hollows",
+  "place-004": "sector",
+  "place-005": "lira",
+  "place-006": "lira",
+  "place-007": "lira",
+  "place-008": "lira",
+  "place-009": "lumen",
+  "place-010": "briar",
+  "place-011": "nine",
+  "place-012": "meratus",
+  "place-013": "kaia",
+  "place-014": "mara",
+  "place-015": "quetzal",
+  "place-016": "alto",
+  "place-017": "sambas",
+  "place-018": "isle",
+  "place-019": "opal",
+  "place-020": "reed",
+  "place-021": "volga",
+  "place-022": "kuro",
+  "place-023": "bayan",
+  "place-024": "weft",
+  "place-025": "rime",
+  "place-026": "sable",
+  "place-027": "aurora",
+  "place-028": "south",
+  "place-029": "dune",
+  "place-030": "rose",
+  "place-031": "pampa",
+  "place-032": "tideglass",
+  "place-033": "nacre",
+  "place-034": "serein",
+  "place-035": "hush",
+  "place-036": "lantern",
+  "place-037": "rift",
+  "place-038": "ice",
+};
 
 export default function PlaceDetail() {
   const { id } = useParams<{ id: string }>();
   const [place, setPlace] = useState<Place | null>(null);
   const [loading, setLoading] = useState(true);
-  const [showMap, setShowMap] = useState(false);
+  const [showMap, setShowMap] = useState(true);
   const [discussion, setDiscussion] = useState<DiscussionComment[]>([]);
 
   useEffect(() => {
@@ -169,23 +211,32 @@ export default function PlaceDetail() {
       <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 md:p-8 space-y-8">
         <div className="mecha-line" />
 
-        <button
-          onClick={() => setShowMap(!showMap)}
-          className="flex items-center gap-2 px-4 py-2 border border-border rounded-sm text-xs font-display tracking-wider text-muted-foreground hover:bg-muted transition-colors"
-        >
-          <Map className="h-4 w-4" />
-          {showMap ? "HIDE MAP" : "SHOW INTERACTIVE MAP"}
-        </button>
+        {(() => {
+          const primaryRegion = place.regionId || PLACE_TO_REGION[place.id];
+          return (
+            <>
+              <RegionLinkBadges
+                regionId={primaryRegion}
+                regionIds={place.regionIds}
+                compactId={place.compactId}
+              />
+              {primaryRegion && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowMap(!showMap)}
+                    className="flex items-center gap-2 px-4 py-2 border border-border rounded-sm text-xs font-display tracking-wider text-muted-foreground hover:bg-muted transition-colors"
+                  >
+                    <Map className="h-4 w-4" />
+                    {showMap ? "HIDE INTERACTIVE ATLAS" : "SHOW INTERACTIVE ATLAS"}
+                  </button>
 
-        {showMap && (
-          <div className="hud-border bg-card aspect-[16/9] flex items-center justify-center">
-            <div className="text-center space-y-2">
-              <Map className="h-12 w-12 text-muted-foreground/30 mx-auto" />
-              <p className="text-sm text-muted-foreground font-heading tracking-wider">INTERACTIVE SVG MAP</p>
-              <p className="text-xs text-muted-foreground font-body">Placeholder for Gemora world map</p>
-            </div>
-          </div>
-        )}
+                  {showMap && <RegionMiniAtlas regionId={primaryRegion} />}
+                </>
+              )}
+            </>
+          );
+        })()}
 
         <ArchiveLayout kind="places" id={place.id} entry={place} />
         <Tabs defaultValue="overview" className="w-full">
