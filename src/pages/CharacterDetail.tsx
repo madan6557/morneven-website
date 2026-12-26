@@ -289,7 +289,7 @@ export default function CharacterDetail() {
                 <div>
                   <h4 className="font-heading text-xs tracking-wider text-muted-foreground uppercase flex items-center gap-1 mb-2"><Heart className="h-3 w-3" style={{ color: accentReadable }} /> Likes</h4>
                   <div className="flex flex-wrap gap-1">
-                    {char.likes.map((l) => (
+                    {(char.likes ?? []).map((l) => (
                       <span key={l} className="text-[10px] font-body text-foreground/70 bg-muted px-2 py-0.5 rounded-sm">{l}</span>
                     ))}
                   </div>
@@ -297,7 +297,7 @@ export default function CharacterDetail() {
                 <div>
                   <h4 className="font-heading text-xs tracking-wider text-muted-foreground uppercase flex items-center gap-1 mb-2"><Frown className="h-3 w-3 text-destructive" /> Dislikes</h4>
                   <div className="flex flex-wrap gap-1">
-                    {char.dislikes.map((d) => (
+                    {(char.dislikes ?? []).map((d) => (
                       <span key={d} className="text-[10px] font-body text-foreground/70 bg-muted px-2 py-0.5 rounded-sm">{d}</span>
                     ))}
                   </div>
