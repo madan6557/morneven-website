@@ -11,11 +11,12 @@ import {
   deleteOtherDiscussionReply,
 } from "@/services/api";
 import type { OtherLore, DiscussionComment, DiscussionMention } from "@/types";
-import { ArrowLeft, FileText, Info } from "lucide-react";
+import { ArrowLeft, FileText, Info, NotebookPen } from "lucide-react";
 import DiscussionSection from "@/components/DiscussionSection";
 import { SkillList } from "@/components/SkillCard";
 import RedactedBlock from "@/components/RedactedBlock";
 import LoreMetaPanel from "@/components/LoreMetaPanel";
+import LoreNotes, { hasLoreNotes } from "@/components/LoreNotes";
 import { AuthenticatedImage } from "@/components/AuthenticatedImage";
 import { useResolvedImageUrl } from "@/hooks/useResolvedImageUrl";
 import DocumentationViewer from "@/components/DocumentationViewer";
@@ -167,6 +168,11 @@ export default function OtherDetail() {
             <TabsTrigger value="overview" className="text-[11px] font-heading tracking-wider uppercase">
               <FileText className="h-3 w-3 mr-1.5" /> Overview
             </TabsTrigger>
+            {hasLoreNotes(item) && (
+              <TabsTrigger value="notes" className="text-[11px] font-heading tracking-wider uppercase">
+                <NotebookPen className="h-3 w-3 mr-1.5" /> Notes
+              </TabsTrigger>
+            )}
             <TabsTrigger value="metadata" className="text-[11px] font-heading tracking-wider uppercase">
               <Info className="h-3 w-3 mr-1.5" /> Metadata
             </TabsTrigger>
@@ -181,6 +187,9 @@ export default function OtherDetail() {
             >
               <RedactedBlock fullDesc={item.fullDesc} />
             </DetailAdaptiveSection>
+          </TabsContent>
+          <TabsContent value="notes" className="mt-6">
+            <LoreNotes item={item} />
           </TabsContent>
           <TabsContent value="metadata" className="mt-6">
             <LoreMetaPanel meta={item.meta} fallbackCreator={item.contributor} />

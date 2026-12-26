@@ -46,7 +46,37 @@ const wiki: Record<string, string> = {
   hollows: "places/place-003",
   wastes: "places/place-002",
   sector: "places/place-004",
-  tideglass: "creatures/crea-007",
+  lira: "places/place-008",
+  lumen: "places/place-009",
+  briar: "places/place-010",
+  nine: "places/place-011",
+  meratus: "places/place-012",
+  kaia: "places/place-013",
+  mara: "places/place-014",
+  quetzal: "places/place-015",
+  alto: "places/place-016",
+  sambas: "places/place-017",
+  isle: "places/place-018",
+  opal: "places/place-019",
+  reed: "places/place-020",
+  volga: "places/place-021",
+  kuro: "places/place-022",
+  bayan: "places/place-023",
+  weft: "places/place-024",
+  rime: "places/place-025",
+  sable: "places/place-026",
+  aurora: "places/place-027",
+  south: "places/place-028",
+  dune: "places/place-029",
+  rose: "places/place-030",
+  pampa: "places/place-031",
+  nacre: "places/place-033",
+  serein: "places/place-034",
+  hush: "places/place-035",
+  lantern: "places/place-036",
+  rift: "places/place-037",
+  ice: "places/place-038",
+  tideglass: "places/place-032",
 };
 export default function MapPage({
   archiveFiles,
@@ -639,7 +669,7 @@ export default function MapPage({
                   {site.id === "lira" && (
                     <h3 className="gem-institute">
                       <Landmark />
-                      Morneven · Banjarbaru branch
+                      Morneven · Headquarters
                     </h3>
                   )}
                   {describe(site, local.year) && <p>{describe(site, local.year)}</p>}
