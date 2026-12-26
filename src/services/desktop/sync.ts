@@ -94,13 +94,17 @@ export function getSyncToken() {
   return syncToken;
 }
 
-function stripDecorations(value: unknown): unknown {
+// Reaction counts share their names with a character's own lists of likes and
+// dislikes. Counts are numbers and stay out of the sync; the lists are content.
+const isReactionCount = (key: string, item: unknown) => (key === "likes" || key === "dislikes") && !Array.isArray(item);
+
+export function stripDecorations(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stripDecorations);
   if (!value || typeof value !== "object") return value;
   const source = value as Record<string, unknown>;
   const result: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(source)) {
-    if (["discussions", "views", "stars", "likes", "dislikes", "viewerReaction", "viewerStarred", "uploadedByStatus"].includes(key)) continue;
+    if (["discussions", "views", "stars", "viewerReaction", "viewerStarred", "uploadedByStatus"].includes(key) || isReactionCount(key, item)) continue;
     if (key === "_category") {
       result.loreCategory = item;
       continue;
