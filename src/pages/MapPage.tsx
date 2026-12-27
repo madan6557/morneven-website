@@ -267,7 +267,7 @@ export default function MapPage({
     [
       s.name,
       s.biome,
-      s.id === "lira" ? "Morneven Institute Banjarbaru Kalimantan" : "",
+      s.id === "lira" ? "Morneven Institute HQ Headquarters Banjarbaru Kalimantan" : "",
       s.id === "iron" ? "Morneven HQ" : "",
     ]
       .join(" ")
@@ -411,7 +411,7 @@ export default function MapPage({
                 }}
               >
                 <LocateFixed />
-                Banjarbaru
+                Morneven HQ
               </button>
             )}
             {canEdit && (
