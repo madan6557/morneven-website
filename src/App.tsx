@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ValidationDialogProvider } from "@/components/ui/validation-dialog";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { useWorkspaceUserId, workspaceQueryKey } from "@/features/workspace/session";
+import { AtlasRedirect } from "@/components/AtlasRedirect";
 import { AuthorRoute } from "@/components/AuthorRoute";
 import { DesktopWorkspaceGate } from "@/components/DesktopWorkspaceGate";
 import { applyTheme, resolveInitialTheme } from "@/lib/theme";
@@ -135,6 +136,7 @@ function App() {
                   <Route path="/lore/events/:id" element={<EventDetail />} />
                   <Route path="/lore/personnel" element={<PersonnelLevelPage />} />
                   <Route path="/maps" element={<MapRoute />} />
+                  <Route path="/map" element={<AtlasRedirect />} />
                   <Route path="/author/layout/:kind/:entityId" element={<AuthorRoute><ContentLayoutPage /></AuthorRoute>} />
                   <Route path="/author" element={<AuthorRoute><AuthorDashboard /></AuthorRoute>} />
                   <Route path="/personnel" element={<PersonnelManagementPage />} />

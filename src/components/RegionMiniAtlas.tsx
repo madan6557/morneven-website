@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Compass, FolderKanban, MapPin, Newspaper, Radio } from "lucide-react";
 import { apiRequest, getApiBaseUrl } from "@/services/restClient";
+import { atlasLink } from "@/lib/atlasLink";
 import { Chart } from "@/pages/atlas/Chart";
 import { surveyMap } from "@/pages/atlas/mapData";
 import {
@@ -39,7 +40,7 @@ export function RegionLinkBadges({
       {unique.map((rid) => (
         <Link
           key={rid}
-          to={`/map?site=${encodeURIComponent(rid)}`}
+          to={atlasLink(rid)}
           className="inline-flex items-center gap-1 rounded-sm border border-primary/40 bg-primary/10 px-2 py-1 text-[10px] font-display uppercase tracking-wider text-primary hover:bg-primary/20 transition-colors"
         >
           <MapPin className="h-3 w-3" /> {rid} <ArrowUpRight className="h-3 w-3" />
@@ -105,7 +106,7 @@ export function RegionMiniAtlas({ regionId }: { regionId: string }) {
           focus={1}
         />
         <Link
-          to={`/map?site=${encodeURIComponent(site.id)}`}
+          to={atlasLink(site.id)}
           className="absolute top-3 right-3 z-20 inline-flex items-center gap-1 rounded-sm border border-primary/50 bg-[#0d192aed] px-2.5 py-1.5 text-[10px] font-display uppercase tracking-wider text-primary hover:bg-primary hover:text-primary-foreground transition-colors"
         >
           Full Atlas <ArrowUpRight className="h-3 w-3" />

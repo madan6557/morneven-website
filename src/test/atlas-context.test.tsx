@@ -31,7 +31,7 @@ describe("atlas context normalization", () => {
           x: 114.83,
           y: -3.44,
           description: "HQ transponder",
-          loreLink: "/map?site=lira",
+          loreLink: "/maps?site=lira",
         },
       ],
       sync: {
@@ -74,8 +74,8 @@ describe("RegionLinkBadges", () => {
     expect(screen.getByText("Charter Settlements")).toBeInTheDocument();
     const links = screen.getAllByRole("link");
     expect(links).toHaveLength(2);
-    expect(links[0]).toHaveAttribute("href", "/map?site=lira");
-    expect(links[1]).toHaveAttribute("href", "/map?site=iron");
+    expect(links[0]).toHaveAttribute("href", "/maps?site=lira");
+    expect(links[1]).toHaveAttribute("href", "/maps?site=iron");
   });
 
   it("renders nothing when empty", () => {

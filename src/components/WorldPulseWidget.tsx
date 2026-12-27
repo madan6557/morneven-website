@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, CloudRain, Compass, Landmark, Radio, Route, ShieldAlert } from "lucide-react";
 import { apiRequest, getApiBaseUrl } from "@/services/restClient";
+import { atlasLink } from "@/lib/atlasLink";
 import { localDate, number, pad, type Pulse } from "@/pages/atlas/model";
 
 const MONTHS = [
@@ -72,7 +73,7 @@ export function WorldPulseWidget() {
             {pulse && !offline ? "Live" : "Archive Baseline · 64 YAR"}
           </span>
         </div>
-        <Link to="/map?site=lira" className="inline-flex items-center gap-1 text-xs font-heading text-primary hover:underline">
+        <Link to={atlasLink("lira")} className="inline-flex items-center gap-1 text-xs font-heading text-primary hover:underline">
           Open World Atlas <ArrowRight className="h-3 w-3" />
         </Link>
       </div>
@@ -112,11 +113,11 @@ export function WorldPulseWidget() {
         </div>
 
         <div className="rounded-sm border border-border bg-background/50 p-3 space-y-1">
-          <Link to="/map?site=lira" className="flex items-center justify-between text-[11px] text-foreground hover:text-primary">
+          <Link to={atlasLink("lira")} className="flex items-center justify-between text-[11px] text-foreground hover:text-primary">
             <span className="inline-flex items-center gap-1 truncate"><Landmark className="h-3 w-3 text-primary" /> Lirang HQ</span>
             <span className="font-mono text-[10px] text-muted-foreground">{lira ? `${lira.temp_c.toFixed(0)}°C · ${Math.round(lira.food_security * 100)}%` : "HQ"}</span>
           </Link>
-          <Link to="/map?site=iron" className="flex items-center justify-between text-[11px] text-foreground hover:text-primary">
+          <Link to={atlasLink("iron")} className="flex items-center justify-between text-[11px] text-foreground hover:text-primary">
             <span className="inline-flex items-center gap-1 truncate"><ShieldAlert className="h-3 w-3 text-accent-orange" /> Iron Citadel</span>
             <span className="font-mono text-[10px] text-muted-foreground">{iron ? `${iron.temp_c.toFixed(0)}°C · ${Math.round(iron.food_security * 100)}%` : "DL-3"}</span>
           </Link>
@@ -132,7 +133,7 @@ export function WorldPulseWidget() {
             {bulletins.map((ev, idx) => (
               <Link
                 key={`${ev.target}-${idx}`}
-                to={`/map?site=${encodeURIComponent(ev.target)}`}
+                to={atlasLink(ev.target)}
                 className="rounded-sm border border-border/70 bg-background/40 px-2.5 py-2 text-[11px] text-foreground/85 hover:border-primary/50 hover:text-foreground transition-colors"
               >
                 <span className="block text-[9px] font-mono uppercase text-primary">{ev.target} · {ev.date}</span>

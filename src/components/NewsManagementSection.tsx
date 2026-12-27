@@ -10,6 +10,7 @@ import type { PageInfo } from "@/services/pagination";
 import type { NewsItem, NewsAttachment } from "@/types";
 import { Pencil, Trash2, Plus, X, Save, Calendar, Image, Video, Link as LinkIcon, FileText, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { atlasLink, atlasLinkSite } from "@/lib/atlasLink";
 import { readFile, type Atlas } from "@/pages/atlas/model";
 
 const inputClass =
@@ -253,13 +254,12 @@ export default function NewsManagementSection() {
               <select
                 id="news-region-link"
                 value={(() => {
-                  const found = editing.attachments.find((a) => a.type === "link" && /\/map\?site=([a-z0-9_-]+)/i.test(a.url));
-                  const match = found?.url.match(/\/map\?site=([a-z0-9_-]+)/i);
-                  return match ? match[1] : "";
+                  const found = editing.attachments.find((a) => a.type === "link" && atlasLinkSite(a.url));
+                  return found ? atlasLinkSite(found.url) : "";
                 })()}
                 onChange={(e) => {
                   const regionId = e.target.value;
-                  const filtered = editing.attachments.filter((a) => !(a.type === "link" && /\/map\?site=([a-z0-9_-]+)/i.test(a.url)));
+                  const filtered = editing.attachments.filter((a) => !(a.type === "link" && atlasLinkSite(a.url)));
                   if (!regionId) {
                     setEditing({ ...editing, attachments: filtered });
                     return;
@@ -270,7 +270,7 @@ export default function NewsManagementSection() {
                     hasDetail: true,
                     attachments: [
                       ...filtered,
-                      { type: "link", url: `/map?site=${regionId}`, caption: `Open ${siteName} on Gemora Atlas` },
+                      { type: "link", url: atlasLink(regionId), caption: `Open ${siteName} on Gemora Atlas` },
                     ],
                   });
                 }}
