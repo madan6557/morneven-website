@@ -219,7 +219,6 @@ type RuntimeVersion = {
   buildVersion?: string;
   commitSha?: string | null;
   commit?: string | null;
-  env?: string;
   generatedAt?: string;
   startedAt?: string;
 };
@@ -337,7 +336,7 @@ export default function SettingsPage() {
   );
 
   useEffect(() => {
-    apiRequest<RuntimeVersion>("/version", { auth: false, retryOnUnauthorized: false })
+    apiRequest<RuntimeVersion>("/version", { auth: role !== "guest", retryOnUnauthorized: false })
       .then((payload) => {
         setApiVersion(payload);
         setApiVersionError(null);
@@ -346,7 +345,7 @@ export default function SettingsPage() {
         setApiVersion(null);
         setApiVersionError(toUserFacingError(error, "API version unavailable."));
       });
-  }, []);
+  }, [role]);
 
   useEffect(() => {
     if (personnelLevel < 7 || role !== "author") {
@@ -988,7 +987,6 @@ export default function SettingsPage() {
               <Row label="Website" value={WEB_VERSION} strong />
               <Row label="API" value={apiVersion?.version ?? "Unknown"} strong active={!apiVersionError} />
               <Row label="API Build" value={apiVersion?.buildVersion ?? "Unknown"} active={!apiVersionError} />
-              <Row label="API Env" value={apiVersion?.env ?? "Unknown"} active={!apiVersionError} />
               <Row label="API Commit" value={(apiVersion?.commitSha ?? apiVersion?.commit ?? "Not provided").slice(0, 12)} active={!apiVersionError} />
               {apiVersionError && <p className="text-xs leading-5 text-destructive">{apiVersionError}</p>}
             </div>

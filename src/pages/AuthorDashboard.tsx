@@ -687,6 +687,7 @@ export default function AuthorDashboard() {
   const [secondaryRegionPick, setSecondaryRegionPick] = useState("");
   const [dashboardPageInfo, setDashboardPageInfo] = useState<PageInfo | null>(null);
   const [dashboardLoading, setDashboardLoading] = useState(false);
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
 
   const [editSessions, setEditSessions] = useState<EditSession[]>([]);
   const [activeEditSessionKey, setActiveEditSessionKey] = useState<string | null>(null);
@@ -1173,6 +1174,7 @@ export default function AuthorDashboard() {
 
     const page = reset ? 1 : (dashboardPageInfo?.page ?? 1) + 1;
     setDashboardLoading(true);
+    setDashboardError(null);
 
     try {
       if (tab === "projects") {
@@ -1218,6 +1220,8 @@ export default function AuthorDashboard() {
         setOthers((current) => reset ? response.items : [...current, ...response.items]);
         setDashboardPageInfo(response.pageInfo);
       }
+    } catch (error) {
+      setDashboardError(error instanceof Error ? error.message : "Failed to load items.");
     } finally {
       setDashboardLoading(false);
     }
@@ -3264,7 +3268,16 @@ export default function AuthorDashboard() {
           {activeEditSession && (isCreating || !getItems().some((it) => it.id === activeEditSession.draft?.id)) && (
             <div ref={setEditFormSlot} />
           )}
-          {getItems().length === 0 && !dashboardLoading && (
+          {dashboardError && getItems().length === 0 && !dashboardLoading ? (
+            <ContentState
+              kind="error"
+              title="Could not load items"
+              description={dashboardError}
+              actionLabel="Retry"
+              onAction={() => { void loadDashboardItems(true); }}
+              compact
+            />
+          ) : getItems().length === 0 && !dashboardLoading && (
             <p className="text-sm text-muted-foreground font-body italic">No items found.</p>
           )}
           {getItems().map((item) => {
