@@ -3,7 +3,7 @@
  * Private storage files are fetched with the current Bearer token and exposed as blob URLs.
  */
 
-import { getApiBaseUrl, getAccessToken } from "./restClient";
+import { getApiBaseUrl, getAccessToken, refreshAccessToken } from "./restClient";
 import { isDesktopApp } from "@/services/desktop/runtime";
 import { resolveDesktopMediaUrl } from "@/services/desktop/media";
 import { getSyncToken } from "@/services/desktop/sync";
@@ -148,6 +148,20 @@ export function isPublicStorageUrl(url: string): boolean {
   }
 }
 
+const AUTH_STATE_KEY = "auth_state";
+
+function hasStoredAuthenticatedSession(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const raw = window.localStorage.getItem(AUTH_STATE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { isAuthenticated?: unknown; role?: unknown } | null;
+    return parsed?.isAuthenticated === true && parsed.role !== "guest";
+  } catch {
+    return false;
+  }
+}
+
 export async function getAuthenticatedFileUrl(url: string, accept = "*/*"): Promise<string> {
   if (!url || !isSafeFileUrl(url)) return "";
   if (url.startsWith("local-media://")) return resolveDesktopMediaUrl(url);
@@ -172,18 +186,48 @@ export async function getAuthenticatedFileUrl(url: string, accept = "*/*"): Prom
   if (pending) return pending;
 
   const loadPromise = (async () => {
-    const token = isDesktopApp ? (getSyncToken() ?? getAccessToken()) : getAccessToken();
-    if (proxyRequiresAuth && !token) return "";
+    let token = isDesktopApp ? (getSyncToken() ?? getAccessToken()) : getAccessToken();
+    if (proxyRequiresAuth && !token && !hasStoredAuthenticatedSession()) return "";
 
-    const response = await fetch(proxyUrl, {
-      method: "GET",
-      headers: {
-        Accept: accept,
-        ...(proxyRequiresAuth && token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-    });
+    const fetchProxy = (bearer: string | null) =>
+      fetch(proxyUrl, {
+        method: "GET",
+        credentials: proxyRequiresAuth ? "include" : "same-origin",
+        headers: {
+          Accept: accept,
+          ...(proxyRequiresAuth && bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+        },
+      });
 
-    if (!response.ok) return "";
+    const parseRetryDelayMs = (resp: Response | null) => {
+      const retryAfter = resp?.headers?.get?.("Retry-After");
+      const seconds = retryAfter ? Number(retryAfter) : Number.NaN;
+      if (Number.isFinite(seconds) && seconds > 0) {
+        return Math.min(seconds * 1000, 1500);
+      }
+      return 500;
+    };
+
+    let response: Response | null = null;
+    let fetchErr: unknown = null;
+    try {
+      response = await fetchProxy(token);
+    } catch (err) {
+      fetchErr = err;
+    }
+
+    if (response?.status === 401 && proxyRequiresAuth && !isDesktopApp) {
+      const refreshed = await refreshAccessToken(token);
+      if (refreshed) {
+        token = getAccessToken();
+        response = await fetchProxy(token);
+      }
+    } else if (fetchErr || response?.status === 429 || response?.status === 503) {
+      await new Promise((resolve) => globalThis.setTimeout(resolve, parseRetryDelayMs(response)));
+      response = await fetchProxy(token);
+    }
+
+    if (!response || !response.ok) return "";
 
     const blobUrl = URL.createObjectURL(await response.blob());
     blobUrlCache.set(cacheKey, blobUrl);

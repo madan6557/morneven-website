@@ -353,6 +353,16 @@ function usePageVisibility() {
   return visible;
 }
 
+function isNetworkOrRateLimitMessage(message: string | null | undefined): boolean {
+  if (!message) return false;
+  return /failed to fetch|networkerror|load failed|request timed out|rate limit|\b429\b/i.test(message);
+}
+
+function isTransientNetworkError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  return isNetworkOrRateLimitMessage(msg);
+}
+
 function isRecordValue(value: unknown): value is JsonRecord {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
@@ -860,6 +870,7 @@ export default function BotManagerPage() {
   const [personalitySearch, setPersonalitySearch] = useState("");
   const personalitySearchRef = useRef<HTMLInputElement | null>(null);
   const initialRuntimeSyncRef = useRef(false);
+  const initialLoadRef = useRef(false);
   const [personalityFilter, setPersonalityFilter] = useState("all");
   const [personalityPage, setPersonalityPage] = useState(1);
   const [loreSearch, setLoreSearch] = useState("");
@@ -1074,9 +1085,8 @@ export default function BotManagerPage() {
   const runInitialRuntimeSync = useCallback(async () => {
     setBusy("sync");
     try {
-      const nextSummary = await loadSummary(true);
+      const [nextSummary, nextRuntime] = await Promise.all([loadSummary(), loadRuntimeStatus(true)]);
       if (!nextSummary) throw new Error("Bot Manager unavailable.");
-      const nextRuntime = await loadRuntimeStatus(true);
       const nextRuntimeConfigured = Boolean(nextSummary.runtimeStatus.runtimeConfigured);
       if (!nextRuntimeConfigured || !nextRuntime) {
         setSyncLog(toJsonText({ autoSync: true, skipped: true, reason: "ZeroClaw unavailable", runtime: nextRuntime }));
@@ -1087,29 +1097,38 @@ export default function BotManagerPage() {
       setSyncLog(toJsonText({ autoSync: true, ...result }));
       setZeroClawAudit(extractZeroClawAudit(result));
       const runtimePayload = result.runtime;
-      if (runtimePayload && typeof runtimePayload === "object") setRuntimeStatus(runtimePayload as BotRuntimeStatus);
-      await Promise.all([loadSummary(true), loadRuntimeStatus(true)]);
+      if (runtimePayload && typeof runtimePayload === "object") {
+        setRuntimeStatus(runtimePayload as BotRuntimeStatus);
+        setRuntimeError(null);
+        await loadSummary(true);
+      } else {
+        await Promise.all([loadSummary(true), loadRuntimeStatus(true)]);
+      }
     } catch (err) {
       setSyncLog(toJsonText({ autoSync: true, error: err instanceof Error ? err.message : "Request failed." }));
       setZeroClawAudit(null);
-      await Promise.all([loadSummary(true), loadRuntimeStatus(true)]);
+      if (!isTransientNetworkError(err)) {
+        await Promise.all([loadSummary(true), loadRuntimeStatus(true)]);
+      }
     } finally {
       setBusy(null);
     }
   }, [loadRuntimeStatus, loadSummary]);
 
   useEffect(() => {
-    if (allowed) {
+    if (!allowed || initialRuntimeSyncRef.current) return;
+    if (pageVisible) {
+      initialRuntimeSyncRef.current = true;
+      initialLoadRef.current = true;
+      void runInitialRuntimeSync();
+      return;
+    }
+    if (!initialLoadRef.current) {
+      initialLoadRef.current = true;
       void loadSummary();
       void loadRuntimeStatus();
     }
-  }, [allowed, loadRuntimeStatus, loadSummary]);
-
-  useEffect(() => {
-    if (!allowed || !pageVisible || initialRuntimeSyncRef.current) return;
-    initialRuntimeSyncRef.current = true;
-    void runInitialRuntimeSync();
-  }, [allowed, pageVisible, runInitialRuntimeSync]);
+  }, [allowed, loadRuntimeStatus, loadSummary, pageVisible, runInitialRuntimeSync]);
 
   useEffect(() => {
     if (!allowed || !pageVisible) return undefined;
@@ -1743,23 +1762,35 @@ export default function BotManagerPage() {
 
     setBusy("sync");
     try {
-      const nextSummary = await loadSummary();
+      const nextSummary = summary ?? (await loadSummary());
       if (!nextSummary) throw new Error("Bot Manager unavailable.");
-      await loadRuntimeStatus(true);
+      if (!runtimeStatus || runtimeError) {
+        await loadRuntimeStatus(true);
+      }
 
       const result = await syncBotManagerRuntime();
       setSyncLog(toJsonText(result));
       setZeroClawAudit(extractZeroClawAudit(result));
       const runtimePayload = result.runtime;
-      if (runtimePayload && typeof runtimePayload === "object") setRuntimeStatus(runtimePayload as BotRuntimeStatus);
-      await refreshVisibleData();
+      if (runtimePayload && typeof runtimePayload === "object") {
+        setRuntimeStatus(runtimePayload as BotRuntimeStatus);
+        setRuntimeError(null);
+        const followUp: Array<Promise<unknown>> = [loadSummary(true)];
+        if (activeMainTab === "providers") followUp.push(loadProviderAnalytics());
+        if (backupVisible) followUp.push(loadBackupJobs());
+        await Promise.all(followUp);
+        if (personalitiesVisible && selectedId && editingIdentityId === selectedId) await loadDetail(selectedId);
+      } else {
+        await refreshVisibleData();
+      }
       toast({
         title: result.reloadSkipped ? "Runtime reload skipped" : result.restartGateway ? "Runtime synced and restarted" : "Runtime synced",
         description: result.reloadSkipped ? result.reason : undefined,
       });
     } catch (err) {
-      await loadSummary();
-      await loadRuntimeStatus(true);
+      if (!isTransientNetworkError(err)) {
+        await Promise.all([loadSummary(true), loadRuntimeStatus(true)]);
+      }
       setZeroClawAudit(null);
       toast({ title: "Bot Manager action failed", description: formatBotManagerError(err) });
     } finally {
@@ -1878,10 +1909,16 @@ export default function BotManagerPage() {
   const runtimeConflictCount = summary?.runtimeSync.lastRuntimePullConflictCount ?? 0;
   const syncUnavailable = Boolean(error && !summary);
   const syncBlockedByLocalDraft = generalDraftDirty && !syncUnavailable;
+  const runtimeNetworkError = isNetworkOrRateLimitMessage(runtimeError);
+  const runtimeRateLimit = Boolean(runtimeError && /429|rate limit/i.test(runtimeError));
   const syncState = busy === "sync"
     ? "Syncing"
     : syncBlockedByLocalDraft
       ? "Save config first"
+    : runtimeRateLimit
+      ? "API rate-limited"
+    : runtimeNetworkError
+      ? "Connection error"
     : runtimeError
       ? "ZeroClaw unavailable"
       : runtimeConflictCount > 0
@@ -1892,7 +1929,7 @@ export default function BotManagerPage() {
           ? "Sync needed"
           : "Up to date";
   const syncStateVariant: "default" | "outline" | "destructive" =
-    syncState === "Sync failed" || syncState === "ZeroClaw unavailable" || syncState.startsWith("Sync conflict") ? "destructive" : syncState === "Sync needed" || syncState === "Save config first" ? "default" : "outline";
+    syncState === "Sync failed" || syncState === "ZeroClaw unavailable" || syncState === "API rate-limited" || syncState === "Connection error" || syncState.startsWith("Sync conflict") ? "destructive" : syncState === "Sync needed" || syncState === "Save config first" ? "default" : "outline";
   const lastSyncRaw = runtimeStatus?.morneven?.syncedAt ?? summary?.runtimeSync.lastRuntimeSyncAt;
   const lastSync = lastSyncRaw
     ? new Date(lastSyncRaw).toLocaleString()

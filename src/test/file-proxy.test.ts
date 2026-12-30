@@ -63,4 +63,85 @@ describe("file proxy URL normalization", () => {
     await expect(getAuthenticatedFileUrl("chat/private.png", "image/*")).resolves.toBe("");
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+
+  it("includes credentials and refreshes token once when a private asset returns 401", async () => {
+    window.localStorage.setItem("morneven_api_token", "expired-access");
+    window.localStorage.setItem("morneven_api_refresh_token", "refresh-1");
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce({ ok: false, status: 401 } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ "content-type": "application/json" }),
+        json: async () => ({ success: true, data: { token: "fresh-access", refreshToken: "refresh-2" } }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        blob: async () => new Blob(["image"], { type: "image/jpeg" }),
+      } as Response);
+
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:refreshed-private-image");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+
+    await expect(getAuthenticatedFileUrl("chat/private.jpg", "image/*")).resolves.toBe(
+      "blob:refreshed-private-image",
+    );
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+    expect(fetchSpy.mock.calls[0]?.[1]).toMatchObject({
+      credentials: "include",
+      headers: { Accept: "image/*", Authorization: "Bearer expired-access" },
+    });
+    expect(fetchSpy.mock.calls[2]?.[1]).toMatchObject({
+      credentials: "include",
+      headers: { Accept: "image/*", Authorization: "Bearer fresh-access" },
+    });
+  });
+
+  it("fetches private assets with cookies when auth_state is authenticated without a local bearer token", async () => {
+    window.localStorage.setItem("auth_state", JSON.stringify({ isAuthenticated: true, role: "author" }));
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      blob: async () => new Blob(["image"], { type: "image/png" }),
+    } as Response);
+
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:cookie-private-image");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+
+    await expect(getAuthenticatedFileUrl("chat/cookie.png", "image/*")).resolves.toBe(
+      "blob:cookie-private-image",
+    );
+    expect(fetchSpy).toHaveBeenCalledOnce();
+    expect(fetchSpy.mock.calls[0]?.[1]).toMatchObject({
+      credentials: "include",
+      headers: { Accept: "image/*" },
+    });
+  });
+
+  it("retries once after a transient 429 response", async () => {
+    window.localStorage.setItem("morneven_api_token", "valid-access");
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        headers: new Headers({ "Retry-After": "0.01" }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        blob: async () => new Blob(["image"], { type: "image/png" }),
+      } as Response);
+
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:retried-image");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+
+    await expect(getAuthenticatedFileUrl("chat/retry.png", "image/*")).resolves.toBe(
+      "blob:retried-image",
+    );
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
 });

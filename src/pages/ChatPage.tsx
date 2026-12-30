@@ -142,6 +142,10 @@ async function fileToAttachmentRemote(file: File, onProgress?: (progress: Upload
   };
 }
 
+function getAttachmentSource(attachment: ChatAttachment): string {
+  return attachment.dataUrl || attachment.proxyUrl || attachment.objectPath || "";
+}
+
 function formatBytes(n: number) {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
@@ -1309,6 +1313,7 @@ export default function ChatPage() {
                                   );
                                 const moreCount = index === 1 ? m.attachments!.length - 2 : 0;
                                 const visualLabel = `${a.name} attachment`;
+                                const attachmentSrc = getAttachmentSource(a);
                                 return (
                                   <button
                                     key={a.id}
@@ -1319,16 +1324,22 @@ export default function ChatPage() {
                                     {isImg ? (
                                       <div className={`${isCompact ? "min-h-[96px]" : "min-h-[180px]"} flex items-center justify-center bg-background/15 p-2`}>
                                         <AuthenticatedImage
-                                          src={a.dataUrl}
+                                          src={attachmentSrc}
                                           alt={visualLabel}
                                           className={`${isCompact ? "max-h-24" : "max-h-64"} mx-auto w-auto max-w-full rounded-sm object-contain`}
+                                          fallback={
+                                            <span className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
+                                              <ImageIcon className="h-4 w-4 shrink-0" />
+                                              <span className="max-w-[200px] truncate">{a.name || "Image preview unavailable"}</span>
+                                            </span>
+                                          }
                                         />
                                       </div>
                                     ) : null}
                                     {isVideo ? (
                                       <div className={`${isCompact ? "min-h-[96px]" : "min-h-[180px]"} relative flex items-center justify-center bg-black/35 p-2`}>
                                         <AuthenticatedVideo
-                                          src={a.dataUrl}
+                                          src={attachmentSrc}
                                           preload="metadata"
                                           muted
                                           controls={false}
@@ -1679,7 +1690,7 @@ export default function ChatPage() {
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => void openAuthenticatedFile(activeAttachmentItem.attachment.dataUrl)}
+                      onClick={() => void openAuthenticatedFile(getAttachmentSource(activeAttachmentItem.attachment))}
                     >
                       <ExternalLink className="h-4 w-4" /> Inspect
                     </Button>
@@ -1688,7 +1699,7 @@ export default function ChatPage() {
                       size="sm"
                       onClick={() =>
                         void downloadAuthenticatedFile(
-                          activeAttachmentItem.attachment.dataUrl,
+                          getAttachmentSource(activeAttachmentItem.attachment),
                           activeAttachmentItem.attachment.name,
                         )
                       }
@@ -1703,13 +1714,19 @@ export default function ChatPage() {
                 <div className="flex min-h-[min(16rem,35dvh)] items-center justify-center overflow-hidden rounded-sm border border-border bg-background/90 p-3">
                   {activeAttachmentItem.attachment.mimeType.startsWith("image/") ? (
                     <AuthenticatedImage
-                      src={activeAttachmentItem.attachment.dataUrl}
+                      src={getAttachmentSource(activeAttachmentItem.attachment)}
                       alt={activeAttachmentItem.attachment.name}
                       className="max-h-[58dvh] w-full object-contain"
+                      fallback={
+                        <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <ImageIcon className="h-4 w-4 shrink-0" />
+                          <span>{activeAttachmentItem.attachment.name || "Image preview unavailable"}</span>
+                        </span>
+                      }
                     />
                   ) : activeAttachmentItem.attachment.mimeType.startsWith("video/") ? (
                     <AuthenticatedVideo
-                      src={activeAttachmentItem.attachment.dataUrl}
+                      src={getAttachmentSource(activeAttachmentItem.attachment)}
                       controls
                       preload="metadata"
                       title={activeAttachmentItem.attachment.name}
@@ -1733,7 +1750,7 @@ export default function ChatPage() {
                         <Button
                           type="button"
                           variant="outline"
-                          onClick={() => void openAuthenticatedFile(activeAttachmentItem.attachment.dataUrl)}
+                          onClick={() => void openAuthenticatedFile(getAttachmentSource(activeAttachmentItem.attachment))}
                         >
                           <ExternalLink className="h-4 w-4" /> Open
                         </Button>
@@ -1741,7 +1758,7 @@ export default function ChatPage() {
                           type="button"
                           onClick={() =>
                             void downloadAuthenticatedFile(
-                              activeAttachmentItem.attachment.dataUrl,
+                              getAttachmentSource(activeAttachmentItem.attachment),
                               activeAttachmentItem.attachment.name,
                             )
                           }

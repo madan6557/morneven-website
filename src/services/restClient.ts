@@ -203,7 +203,7 @@ let refreshing: Promise<boolean> | null = null;
  * session of the user. Requests that expire together therefore share one refresh,
  * and the lock extends that to other tabs.
  */
-function refreshAccessToken(rejectedToken: string | null): Promise<boolean> {
+export function refreshAccessToken(rejectedToken: string | null): Promise<boolean> {
   refreshing ??= withRefreshLock(() => rotateTokens(rejectedToken)).finally(() => {
     refreshing = null;
   });
